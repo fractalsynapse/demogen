@@ -116,13 +116,26 @@ class Demo extends HTMLElement {
     await Promise.all(
       Object.entries(c.assets).map(async ([id, a]) => {
         let url: string
+        let stream: Uint8Array<ArrayBuffer> | undefined
         if (base) url = new URL(id, base).href
         else {
           const binary = atob(a.data),
             bytes = new Uint8Array(binary.length)
           for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
-          url = URL.createObjectURL(new Blob([bytes], { type: a.type }))
-          this.urls.push(url)
+          // Large WebM blob seeks can fail in the Linux WebKit demuxer.
+          // Use indexed media buffers for the desktop VP8 stream when supported.
+          if (
+            id === c.source &&
+            bytes.length >= 8 * 1024 * 1024 &&
+            typeof MediaSource !== 'undefined' &&
+            MediaSource.isTypeSupported('video/webm; codecs="vp8"')
+          ) {
+            stream = bytes
+            url = ''
+          } else {
+            url = URL.createObjectURL(new Blob([bytes], { type: a.type }))
+            this.urls.push(url)
+          }
         }
         if (a.type.startsWith('font/')) {
           const face = await new FontFace('demo' + a.hash, 'url("' + url + '")').load()
@@ -143,7 +156,39 @@ class Demo extends HTMLElement {
               video.preload = 'auto'
               this.video.set(track, video)
               const loaded = until(video, 'loadeddata')
-              video.src = url
+              if (stream) {
+                const source = new MediaSource()
+
+                const payload = stream
+                source.addEventListener(
+                  'sourceopen',
+                  () => {
+                    try {
+                      const buffer = source.addSourceBuffer('video/webm; codecs="vp8"')
+                      buffer.addEventListener(
+                        'updateend',
+                        () => {
+                          if (source.readyState === 'open' && !buffer.updating) source.endOfStream()
+                        },
+                        { once: true },
+                      )
+                      buffer.appendBuffer(payload)
+                    } catch {
+                      if (source.readyState === 'open') source.endOfStream('decode')
+                    }
+                  },
+                  { once: true },
+                )
+                try {
+                  // A local document can have an opaque origin. WebKit rejects
+                  // object URLs for MediaSource on that origin.
+                  video.srcObject = source as unknown as MediaProvider
+                } catch {
+                  const fallback = URL.createObjectURL(new Blob([payload], { type: a.type }))
+                  this.urls.push(fallback)
+                  video.src = fallback
+                }
+              } else video.src = url
               await loaded
             }),
           )
