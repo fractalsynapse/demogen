@@ -1,0 +1,19 @@
+{
+  "name": "@fractalsynapse/demogen",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Record and present browser workflows",
+  "license": "Apache-2.0",
+  "bin": {
+    "demogen": "dist/bin.js"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.json",
+    "dist/THIRD_PARTY_NOTICES.txt",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.22.1"
+  }
+}

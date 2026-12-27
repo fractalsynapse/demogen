@@ -1,59 +1,90 @@
-# Scaffold
+# Demogen
 
-A portable starter for project instructions and agent skills. It helps an agent
-understand the work, preserve existing decisions and verify its claims without
-selecting an application architecture, language, framework, forge or branch model.
+Demogen records repeatable browser demonstrations from YAML. A Cordis CLI directs headed Chromium on a private Linux desktop. The recording includes the pointer, browser frame, native menus and file dialogs. Edit captions, chapters, holds, fades and overlays after recording, then play the result offline or render a silent video.
 
-## Adopt the starter
+**Pre-release** · [Qualification evidence](docs/checklist.md) · [Design decisions](docs/decisions.md) · [Platfolio acceptance](docs/platfolio.md)
 
-1. Inspect the target project's existing instructions, skill locations and policies.
-   Use the [initialization skill](.agents/skills/initialize-project/SKILL.md) when
-   setup is requested; discovery alone does not authorize copying or replacement.
-2. Reconcile [AGENTS.md](AGENTS.md) with existing guidance. Preserve applicable
-   project decisions and user work rather than overwriting an instruction file.
-3. Copy selected skill directories from [.agents/skills/](.agents/skills/) into
-   the destination supported by the target's agent environment. Keep every selected
-   skill's resources and include referenced skills or reconcile their procedures/links.
-   Skills refer to the project root's AGENTS.md; the root also links back to skills.
-   Update both directions for the actual directory name and relative depth, even when
-   only the directory name changes. Check discovery using the target's agent environment.
-4. Record project facts in the project's existing canonical location. The optional
-   [configuration guide](docs/project-configuration.md) identifies useful facts;
-   it does not choose values or require a new configuration format.
-5. Verify discovery, links and representative tasks before relying on the package.
-   Installation does not authorize dependencies, an application skeleton, publication
-   or changes to branch protections. Review the diff before adopting it.
+## Build and install
 
-The portable package is AGENTS.md and the selected skills. This README, the
-changelog and maintenance/validation documents describe this repository; they are
-not instructions to impose on a target project. No runtime or dependency installation
-is needed to copy the Markdown package. Preserve applicable license and attribution
-requirements when distributing material; copying guidance does not relicense a project.
+Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. The npm package and image are release candidates. Build both locally from the same checkout.
 
-## Skills
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+docker build -f containers/Dockerfile -t demogen:dev .
+export DEMOGEN_IMAGE=demogen:dev
+mkdir -p "$HOME/.local/share/demogen"
+(cd apps/cli && npm pack --pack-destination "$HOME/.local/share/demogen")
+npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.0.tgz"
+export PATH="$HOME/.local/share/demogen/node_modules/.bin:$PATH"
+demogen runtime inspect
+```
 
-Load a skill for its actual task, not simply because it is installed.
+## Record a demo
 
-| Skill | Use |
-| --- | --- |
-| [brainstorming](.agents/skills/brainstorming/SKILL.md) | Resolve material uncertainty about intent or approach. |
-| [writing-plans](.agents/skills/writing-plans/SKILL.md) | Organize an agreed outcome with meaningful dependencies. |
-| [verification-before-completion](.agents/skills/verification-before-completion/SKILL.md) | Establish evidence for a precise claim. |
-| [systematic-debugging](.agents/skills/systematic-debugging/SKILL.md) | Reproduce and diagnose a failure before correcting it. |
-| [documentation-writer](.agents/skills/documentation-writer/SKILL.md) | Write or update task-focused documentation. |
-| [doc-coauthoring](.agents/skills/doc-coauthoring/SKILL.md) | Collaborate on a substantial document with unresolved content. |
-| [writing-skills](.agents/skills/writing-skills/SKILL.md) | Maintain useful, consistent agent guidance. |
-| [find-skills](.agents/skills/find-skills/SKILL.md) | Investigate a demonstrated capability gap. |
-| [initialize-project](.agents/skills/initialize-project/SKILL.md) | Adopt guidance in a selected project without replacing its choices. |
-| [release-workflow](.agents/skills/release-workflow/SKILL.md) | Apply the project's actual change and delivery policy. |
-| [github-ops](.agents/skills/github-ops/SKILL.md) | Optional adapter for authorized GitHub operations. |
-| [gh-cli](.agents/skills/gh-cli/SKILL.md) | Optional GitHub CLI fallback when needed. |
+In an application checkout with a trusted service running at `http://localhost:3000`, run the following commands. Adjust the generated environment URL first if necessary.
 
-The GitHub adapters are optional. Other skills work with available tools and project
-policies; they do not require a forge, build system or particular agent host.
+```sh
+demogen project init
+demogen project doctor
+demogen project validate
+demogen scene build welcome --format standalone
+demogen composition preview welcome
+```
 
-## Maintain this repository
+Open the printed local preview URL. Stop the preview with Ctrl+C. Try editing the generated `.demogen/scenes/welcome.yaml` file. Preserve the two steps to reuse the recording.
 
-Use [maintenance policy](docs/MAINTAINING.md) for this repository's own issue,
-branch and review requirements. Use the [validation checklist](docs/validation.md)
-to check the package. These maintenance choices are not portable defaults.
+```yaml
+version: 1
+id: welcome
+steps:
+  - navigate: /
+  - hold: 3s
+chapters:
+  - {title: Introduction, start: start}
+overlays:
+  - kind: caption
+    text: Welcome to the dashboard
+    start: 250ms
+    duration: 2s
+    fadeIn: 250ms
+    fadeOut: 300ms
+```
+
+Rebuild without the application. The player and archive exports need only Node. Video rendering uses the local container with networking disabled.
+
+```sh
+demogen composition build welcome --format all
+demogen video render .demogen/output/welcome/welcome.js --format mp4
+```
+
+The output directory holds a portable `.demogen` archive, a standalone script, a static `web/` directory, an MP4 and a WebM. Keep `.demogen/.cache` for future edits. The original desktop pointer and application pixels remain part of the recording.
+
+## Embed and control playback
+
+```html
+<script src="./welcome.js"></script>
+<demogen-player scene="welcome" controls></demogen-player>
+<script>
+  const demo = document.querySelector('demogen-player')
+  demo.addEventListener('loadedmetadata', async () => {
+    await demo.goToChapter('Introduction')
+    demo.setPlaybackRate(1.25)
+    demo.play()
+  })
+</script>
+```
+
+For shared hosting, serve the generated web directory through HTTP with byte-range support. Use `player.js` once per page and a `src` pointing at each manifest. [Authoring, commands and player API](docs/guide.md) covers targeting, authentication, delivery formats and troubleshooting.
+
+## Safety and limits
+
+Only run projects and sites you trust. The generated local environment explicitly uses Linux host networking so Chromium can reach loopback. The container receives its own display, temporary profile and run directory. Credentials for a selected login travel through stdin. Authentication takes place before capture. Anything visible on the desktop afterward can appear in the output, including browser notifications, URL parameters and personal data. Use disposable accounts and inspect the result before sharing.
+
+The default environment attaches to an existing service. Managed Compose mode requires isolated resources. See [maintenance](docs/MAINTAINING.md) for tests and [architecture](docs/architecture.md) for plugin boundaries. Licensed under [Apache 2.0](LICENSE).
+
+## Test and extend
+
+Run `pnpm verify` to check package boundaries, types, tests, builds and installation of the actual npm tarball. With the local image selected, run `pnpm desktop:test` for managed and attached environments, cancellation and offline export checks. Use `pnpm capture:test` for ten native round trips. The [qualification ledger](docs/checklist.md) distinguishes local results from release approval.
+
+The CLI ships the browser bundle and project, scene, environment, user, theme and composition JSON schemas in its dist directory. See the [plugin guide](docs/architecture.md) to add a command or provider. The [Platfolio runbook](docs/platfolio.md) covers marketplace discovery and signed-in feedback with attachment verification.
