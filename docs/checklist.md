@@ -59,3 +59,9 @@ docker run --rm --init --network none --shm-size=1g --entrypoint node \
 ```
 
 Queue recordings and reserve encoder capacity. An early five-minute probe saw a 507 ms source gap. A faster VP8 configuration passed 313.367 s on a development build. Another stress run with overlapping captures and builds stalled for 377 ms at queue depth 40. A normalized 30 fps stream can hide this. Retain raw timing, CPU seconds, peak RSS, frame count and byte count from `node tests/native.mjs --soak` on the release candidate. Recheck the native repetitions and three fresh feedback environments whenever the runtime changes. Keep recordings private and record the final decision in the linked reviews.
+
+## WebKit correction
+
+The earlier three-engine checks established event delivery, timing and navigation. A subsequent pixel check exposed a gap in that evidence. WebKit could leave the desktop or an inset blank after a successful seek. Re-export existing captures with the corrected player. Keep historical package hashes linked to their own results.
+
+The regression uses an opaque desktop probe, known black and white layers, a red foreground image, text and captions and two independent copies of a green-to-blue video. It checks direct and backward seeks, simultaneous playback offsets, hold timing, partial opacity, fade boundaries and layer removal. See [guided replay](overlays.md).

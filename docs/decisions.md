@@ -13,3 +13,7 @@ Accepted for [Demogen #1](https://github.com/fractalsynapse/demogen/issues/1) an
 On 2026-12-27 the maintainer confirmed FractalSynapse controls both `@fractalsynapse/demogen` and `ghcr.io/fractalsynapse/demogen`. This decision covers naming only. Registry access and publication remain separate release gates.
 
 Prepare the runner inputs outside the checkout. Bind the tested npm tarball to a specific local image ID and record the source revision and file hashes. Keep the runner inputs separate from acceptance media, authentication material and GitHub runner credentials. Check the candidate offline before connecting a disposable runner to CI.
+
+## Overlay rendering and browser verification
+
+Check rendered pixels as well as playback events. Linux WebKit in the pinned image reported successful seeks but drew no pixels from detached or display-hidden video tracks. Keep muted decoder elements in layout inside the player, transparent and inaccessible to pointer and keyboard input. Remove them on replacement or disconnect. The canvas remains the only visible presentation surface.

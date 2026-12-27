@@ -60,6 +60,10 @@ demogen video render .demogen/output/welcome/welcome.js --format mp4
 
 The output directory holds a portable `.demogen` archive, a standalone script, a static `web/` directory, an MP4 and a WebM. Keep `.demogen/.cache` for future edits. The original desktop pointer and application pixels remain part of the recording.
 
+## Add a guided replay
+
+The [overlay guide](docs/overlays.md) shows how to pause a recording, play a video inset and fade in a lower third with a separate caption. Rebuild the scene from its saved capture after changing the presentation.
+
 ## Embed and control playback
 
 ```html
