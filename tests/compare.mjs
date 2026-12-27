@@ -12,7 +12,7 @@ const c = JSON.parse(readFileSync(base + '.demogen', 'utf8'))
 const frameAt = (t) =>
   Math.max(0, Math.min(Math.round((c.duration * c.fps) / 1000) - 1, Math.round((t * c.fps) / 1000)))
 const frames = new Set([0, frameAt(c.duration - 100), ...c.chapters.map((x) => frameAt(x.time))])
-for (const layer of c.layers) {
+for (const layer of [...c.layers, ...(c.layouts ?? [])]) {
   for (const dt of [layer.fadeIn / 2, layer.duration / 2, layer.duration - layer.fadeOut / 2]) {
     frames.add(frameAt(layer.start + dt))
   }

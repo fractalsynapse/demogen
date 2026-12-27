@@ -1,6 +1,9 @@
 import { assemble, type Composition, opacity, service, sourceTime } from '@demogen/core'
 
+import { layoutPlugin } from './layout'
+
 const ready = assemble([
+  layoutPlugin,
   service('timeline', [], () => ({ sourceTime })),
   service('opacity', [], () => opacity),
 ])
@@ -116,6 +119,7 @@ class Demo extends HTMLElement {
       ...c.chapters.map((ch) => new Option(ch.title, ch.title)),
     )
     this.chapters.hidden = !c.chapters.length
+    const layers = [...c.layers, ...(c.layouts ?? [])]
     await Promise.all(
       Object.entries(c.assets).map(async ([id, a]) => {
         let url: string
@@ -125,11 +129,12 @@ class Demo extends HTMLElement {
           const binary = atob(a.data),
             bytes = new Uint8Array(binary.length)
           for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
-          // Large WebM blob seeks can fail in the Linux WebKit demuxer.
-          // Use indexed media buffers for the desktop VP8 stream when supported.
+          // Linux WebKit can fail to open a second WebM blob or seek a large capture.
+          // Only opt in for VP8. Leave other uploaded codecs on the ordinary media path.
+          const vp8 = a.type === 'video/webm' && binary.slice(0, 65536).includes('V_VP8')
           if (
-            id === c.source &&
-            bytes.length >= 8 * 1024 * 1024 &&
+            vp8 &&
+            (id !== c.source || bytes.length >= 8 * 1024 * 1024) &&
             typeof MediaSource !== 'undefined' &&
             MediaSource.isTypeSupported('video/webm; codecs="vp8"')
           ) {
@@ -149,7 +154,7 @@ class Demo extends HTMLElement {
         } else if (a.type.startsWith('video/')) {
           const tracks = [
             ...(id === c.source ? ['source'] : []),
-            ...c.layers.flatMap((l, i) => (l.asset === id ? [String(i)] : [])),
+            ...layers.flatMap((l, i) => (l.asset === id ? [String(i)] : [])),
           ]
           await Promise.all(
             tracks.map(async (track) => {
@@ -270,12 +275,15 @@ class Demo extends HTMLElement {
     const plugins = await ready
     const c = this.c
     const g = this.canvas.getContext('2d')!
+    // At the exact end display the last visible state, including a closing title.
+    const visualTime = t === c.duration ? Math.max(0, t - 0.001) : t
     const frozen = c.clips.findLast((x) => x.time <= t)?.freeze
     await Promise.all(
       [...this.video].map(async ([id, v]) => {
         if (!(v instanceof HTMLVideoElement)) return
-        const layer = c.layers[Number(id)]
-        const relative = layer ? t - layer.start : plugins.get('timeline').sourceTime(c, t)
+        const i = Number(id)
+        const layer = c.layers[i] ?? c.layouts?.[i - c.layers.length]
+        const relative = layer ? visualTime - layer.start : plugins.get('timeline').sourceTime(c, t)
         if (layer && (relative < 0 || relative >= layer.duration)) {
           v.pause()
           return
@@ -294,9 +302,9 @@ class Demo extends HTMLElement {
         }
       }),
     )
-    g.drawImage(this.video.get('source')!, 0, 0, c.width, c.height)
+    plugins.get('layout').paint(g, c, this.video, visualTime)
     c.layers.forEach((l, i) => {
-      const alpha = plugins.get('opacity')(l, t)
+      const alpha = plugins.get('opacity')(l, visualTime)
       if (!alpha) return
       g.save()
       g.globalAlpha = alpha
@@ -308,8 +316,14 @@ class Demo extends HTMLElement {
         g.fillStyle = l.color
         g.font = '600 ' + l.size + 'px ' + (l.font ? 'demo' + c.assets[l.font].hash : 'sans-serif')
         g.textBaseline = 'middle'
-        g.textAlign = 'center'
-        g.fillText(l.text!, l.x + l.width / 2, l.y + l.height / 2, l.width - 40)
+        const align = l.align ?? 'center'
+        g.textAlign = align
+        const x = l.x + (align === 'left' ? 20 : align === 'right' ? l.width - 20 : l.width / 2)
+        const lines = l.text!.split(/\r?\n/)
+        const spacing = l.size * 1.2
+        const first = l.y + l.height / 2 - (spacing * (lines.length - 1)) / 2
+        for (const [index, line] of lines.entries())
+          g.fillText(line, x, first + index * spacing, l.width - 40)
       }
       g.restore()
     })

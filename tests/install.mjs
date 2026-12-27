@@ -105,6 +105,14 @@ steps:
   - hold: 3s
 chapters: [{title: Intro, start: 1s}]
 holds: [{start: 1s, duration: 700ms}]
+layouts:
+  - {start: 0, duration: 400ms, screen: false, pause: false, background: "#ffff00"}
+  - start: 500ms
+    duration: 1300ms
+    asset: assets/logo.svg
+    fit: cover
+    screen: {x: 1280, y: 40, width: 576, radius: 40, border: 16, borderColor: "#00ff00"}
+  - {start: 1200ms, duration: 1600ms, screen: false, asset: assets/color.webm, fit: cover}
 overlays:
   - {kind: caption, text: "Offline demo", start: 0, duration: 3s, fadeIn: 1s, fadeOut: 1s}
   - {kind: image, asset: assets/logo.svg, start: 0, duration: 3s, width: 100, height: 100}

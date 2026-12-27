@@ -32,6 +32,7 @@ export type Layer = {
   start: number
   duration: number
   text?: string
+  align?: 'left' | 'center' | 'right'
   asset?: string
   opacity: number
   fadeIn: number
@@ -45,6 +46,22 @@ export type Layer = {
   background: string
   font?: string
 }
+export type Fade = Pick<Layer, 'start' | 'duration' | 'fadeIn' | 'fadeOut'>
+export interface ScreenFrame {
+  x?: number
+  y?: number
+  width: number
+  height?: number
+  radius?: number
+  border?: number
+  borderColor?: string
+}
+export interface Layout extends Fade {
+  background: string
+  asset?: string
+  fit: 'contain' | 'cover'
+  screen: false | ScreenFrame
+}
 export interface Composition {
   version: 1
   id: string
@@ -55,6 +72,7 @@ export interface Composition {
   source: string
   assets: Record<string, Asset>
   layers: Layer[]
+  layouts?: Layout[]
   chapters: { title: string; time: number }[]
   clips: { time: number; start: number; duration: number; freeze: boolean }[]
   events: { id: string; action: string; start: number; end: number }[]
@@ -64,11 +82,11 @@ export function sourceTime(c: Composition, t: number) {
   const clip = c.clips.findLast((x) => x.time <= t) ?? c.clips[0]
   return clip.start + (clip.freeze ? 0 : Math.max(0, Math.min(clip.duration, t - clip.time)))
 }
-export function opacity(layer: Layer, t: number) {
+export function opacity(layer: Fade & { opacity?: number }, t: number) {
   const offset = t - layer.start
   if (offset < 0 || offset >= layer.duration) return 0
   return (
-    layer.opacity *
+    (layer.opacity ?? 1) *
     Math.min(
       1,
       layer.fadeIn ? offset / layer.fadeIn : 1,

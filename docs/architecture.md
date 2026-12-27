@@ -2,7 +2,7 @@
 
 ## Three Cordis contexts
 
-The [host](../apps/cli/src/index.ts) assembles commands and providers in dependency order. The [runtime](../apps/capture-runtime/src/index.ts) chooses a headed capture assembly or a headless renderer. The [browser](../packages/player/src/index.ts) assembles pure timeline and opacity services. Its custom elements own playback state. All three bundle the upstream Cordis release pinned in package.json. Provider contracts currently live beside their implementations. A provider with multiple implementations should expose its contract separately.
+The [host](../apps/cli/src/index.ts) assembles commands and providers in dependency order. The [runtime](../apps/capture-runtime/src/index.ts) chooses a headed capture assembly or a headless renderer. The [browser](../packages/player/src/index.ts) assembles timeline, opacity and [screen layout](../packages/player/src/layout.ts) services. Its custom elements own playback state. All three bundle the upstream Cordis release pinned in package.json. Provider contracts currently live beside their implementations. A provider with multiple implementations should expose its contract separately.
 
 A provider declares its key and required services. Use a unique name. Use a function plugin for effects. For example, a new command group can use the following plugins in the host preset.
 

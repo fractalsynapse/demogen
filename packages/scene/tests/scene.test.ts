@@ -22,3 +22,22 @@ it('validates anchor references before starting', () => {
   }
   expect(ms('2.5s')).toBe(2500)
 })
+
+it.each([
+  { screen: { width: 0 } },
+  { screen: { width: 800, x: 1300 } },
+  { screen: { width: 800, y: 900 } },
+  { screen: { width: 100, border: 50 } },
+  { screen: false, duration: 0 },
+  { screen: false, asset: 'assets/bad.txt' },
+  { screen: false, background: 'url(foo)' },
+])('rejects invalid layout %j', (layout) => {
+  expect(
+    schemas.scene.safeParse({
+      version: 1,
+      id: 'demo',
+      steps: [{ hold: 10 }],
+      layouts: [{ start: 0, duration: 500, ...layout }],
+    }).success,
+  ).toBe(false)
+})

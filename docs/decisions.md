@@ -17,3 +17,7 @@ Prepare the runner inputs outside the checkout. Bind the tested npm tarball to a
 ## Overlay rendering and browser verification
 
 Check rendered pixels as well as playback events. Linux WebKit in the pinned image reported successful seeks but drew no pixels from detached or display-hidden video tracks. Keep muted decoder elements in layout inside the player, transparent and inaccessible to pointer and keyboard input. Remove them on replacement or disconnect. The canvas remains the only visible presentation surface.
+
+## Screen layouts
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), keep the desktop recording immutable. Timed layouts compose a solid, image or video background, an optional aspect-preserving screen frame, then the existing overlays. A hidden screen inserts a hold by default so a title or cutaway does not consume recorded actions. Framed screens run by default. Layouts use the same anchors and presentation clock as overlays. Reject overlapping layouts after retiming. With no layout, retain the original full-screen output and archive shape. Resolve all geometry and transitions in the shared player for both web and encoded exports.

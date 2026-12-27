@@ -22,6 +22,16 @@ export function atomic(path: string, data: Buffer | string) {
   writeFileSync(temp, data, { mode: 0o600 })
   renameSync(temp, path)
 }
+function validateLayouts(c: Composition) {
+  let end = 0
+  for (const l of c.layouts ?? []) {
+    if (l.start < end - 0.001) throw Error('Screen layouts overlap at ' + l.start + 'ms')
+    end = l.start + l.duration
+    if (end > c.duration + 0.001) throw Error('Layout extends past the presentation')
+    if (l.asset && !/^(image|video)\//.test(c.assets[l.asset]?.type ?? ''))
+      throw Error('Invalid layout asset')
+  }
+}
 export function compile(plan: Plan, dir: string): Composition {
   const meta = JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8'))
   if (meta.fingerprint !== plan.fingerprint || meta.version !== version)
@@ -41,7 +51,8 @@ export function compile(plan: Plan, dir: string): Composition {
   const start = position(scene.trim?.start ?? 0),
     end = position(scene.trim?.end ?? 'end')
   if (!(start >= 0 && start < end && end <= meta.duration)) throw Error('Invalid trim range')
-  const holds = scene.holds
+  const inserts = scene.layouts.filter((l) => l.pause ?? l.screen === false)
+  const holds = [...scene.holds, ...inserts]
     .map((h) => ({ at: position(h.start), duration: ms(h.duration) }))
     .sort((a, b) => a.at - b.at)
   const clips: Composition['clips'] = []
@@ -86,6 +97,7 @@ export function compile(plan: Plan, dir: string): Composition {
       start,
       duration: span,
       text: o.text,
+      align: o.align,
       asset: o.asset ? add(plan.assets[o.asset]) : undefined,
       font: o.font ? add(plan.assets[o.font]) : undefined,
       x: o.x ?? 160,
@@ -100,7 +112,19 @@ export function compile(plan: Plan, dir: string): Composition {
       fadeOut: ms(o.fadeOut ?? 0),
     }
   })
-  return {
+  const layouts: Composition['layouts'] = scene.layouts
+    .map((l) => ({
+      start: time(l.start),
+      duration: ms(l.duration),
+      fadeIn: ms(l.fadeIn ?? 0),
+      fadeOut: ms(l.fadeOut ?? 0),
+      background: l.background ?? '#000000',
+      asset: l.asset ? add(plan.assets[l.asset]) : undefined,
+      fit: l.fit ?? ('contain' as const),
+      screen: l.screen,
+    }))
+    .sort((a, b) => a.start - b.start)
+  const result: Composition = {
     version: 1,
     id: scene.id,
     width: 1920,
@@ -110,6 +134,7 @@ export function compile(plan: Plan, dir: string): Composition {
     source,
     assets,
     layers,
+    ...(layouts.length ? { layouts } : {}),
     events,
     clips,
     provenance: { version, capture: assets[source].hash },
@@ -117,6 +142,8 @@ export function compile(plan: Plan, dir: string): Composition {
       .map((c) => ({ title: c.title, time: time(c.start) }))
       .sort((a, b) => a.time - b.time),
   }
+  validateLayouts(result)
+  return result
 }
 export function extract(bytes: string): Composition {
   const offset = bytes.lastIndexOf(marker)
@@ -138,6 +165,7 @@ export function extract(bytes: string): Composition {
     cursor += clip.duration
   }
   if (Math.abs(cursor - c.duration) > 0.001) throw Error('Inconsistent duration')
+  validateLayouts(c)
   for (const layer of c.layers) {
     if (layer.start >= c.duration || (layer.font && c.assets[layer.font]?.type !== 'font/woff2'))
       throw Error('Invalid layer timing or font')
