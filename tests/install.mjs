@@ -63,6 +63,39 @@ try {
       join(cwd, '.demogen/assets/logo.svg'),
       '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect fill="red" width="100" height="100"/></svg>',
     )
+    for (const [color, width, height] of [
+      ['black', 640, 380],
+      ['white', 320, 140],
+    ]) {
+      writeFileSync(
+        join(cwd, `.demogen/assets/${color}.svg`),
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect fill="${color}" width="100%" height="100%"/></svg>`,
+      )
+    }
+    execFileSync('docker', [
+      'run',
+      '--rm',
+      '--network',
+      'none',
+      '--user',
+      process.getuid() + ':' + process.getgid(),
+      '-v',
+      join(cwd, '.demogen/assets') + ':/assets',
+      '--entrypoint',
+      'ffmpeg',
+      image,
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=lime:s=120x120:r=30:d=1[a];color=blue:s=120x120:r=30:d=1[b];[a][b]concat=n=2:v=1:a=0',
+      '-c:v',
+      'libvpx',
+      '-g',
+      '15',
+      '/assets/color.webm',
+    ])
     writeFileSync(
       join(cwd, '.demogen/scenes/welcome.yaml'),
       `version: 1
@@ -71,10 +104,18 @@ steps:
   - navigate: /
   - hold: 3s
 chapters: [{title: Intro, start: 1s}]
+holds: [{start: 1s, duration: 700ms}]
 overlays:
   - {kind: caption, text: "Offline demo", start: 0, duration: 3s, fadeIn: 1s, fadeOut: 1s}
   - {kind: image, asset: assets/logo.svg, start: 0, duration: 3s, width: 100, height: 100}
   - {kind: video, asset: assets/inset.webm, start: 500ms, duration: 2s, x: 420, width: 480, height: 270}
+  - {kind: image, asset: assets/black.svg, start: 0, duration: 3400ms, x: 1100, y: 280, width: 640, height: 380}
+  - {kind: image, asset: assets/white.svg, start: 500ms, duration: 2s, x: 1160, y: 300, width: 320, height: 140, opacity: 0.8, fadeIn: 500ms, fadeOut: 500ms}
+  - {kind: image, asset: assets/logo.svg, start: 0, duration: 3400ms, x: 1280, y: 360, width: 100, height: 100}
+  - {kind: text, text: Heading, background: transparent, start: 0, duration: 3400ms, x: 1160, y: 480, width: 320, height: 65}
+  - {kind: caption, text: Caption, background: transparent, start: 0, duration: 3400ms, x: 1160, y: 560, width: 320, height: 65}
+  - {kind: video, asset: assets/color.webm, start: 500ms, duration: 2s, x: 1500, y: 300, width: 120, height: 120}
+  - {kind: video, asset: assets/color.webm, start: 1s, duration: 2s, x: 1500, y: 450, width: 120, height: 120}
 `,
     )
     run('composition', 'build', 'welcome', '--format', 'web')
@@ -133,6 +174,26 @@ overlays:
       ])
       assert.ok(rgb[0] > 210 && rgb[1] < 45 && rgb[2] < 45, 'Logo missing from ' + format)
     }
+    execFileSync(
+      'docker',
+      [
+        'run',
+        '--rm',
+        '--init',
+        '--network',
+        'none',
+        '--shm-size=1g',
+        '-v',
+        dir + ':/samples:ro',
+        '-v',
+        join(process.cwd(), 'tests/overlays.mjs') + ':/app/overlays.mjs:ro',
+        '--entrypoint',
+        'node',
+        image,
+        '/app/overlays.mjs',
+      ],
+      { stdio: 'inherit' },
+    )
     // Exercise large-blob seeking with two offline players. Keep the real capture intact.
     const sample = mkdtempSync(join(cwd, 'generated-'))
     execFileSync('docker', [

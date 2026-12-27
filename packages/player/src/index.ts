@@ -56,7 +56,7 @@ class Demo extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
     style.textContent =
-      ':host{display:block;background:#111b29;color:white;font:15px system-ui}canvas{display:block;width:100%}nav{display:flex;gap:1em;padding:.7em;align-items:center}input{flex:1;min-width:30px;accent-color:#63dfc1}button,select{font:inherit;background:#263d55;border:0;border-radius:5px;padding:.4em .8em;color:white}select{max-width:42%}:host(:not([controls])) nav{display:none}[hidden]{display:none}'
+      ':host{position:relative;display:block;background:#111b29;color:white;font:15px system-ui}video{position:absolute;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none}canvas{display:block;width:100%}nav{display:flex;gap:1em;padding:.7em;align-items:center}input{flex:1;min-width:30px;accent-color:#63dfc1}button,select{font:inherit;background:#263d55;border:0;border-radius:5px;padding:.4em .8em;color:white}select{max-width:42%}:host(:not([controls])) nav{display:none}[hidden]{display:none}'
     const bar = document.createElement('nav')
     this.button.textContent = 'Play'
     this.button.onclick = () => (this.playing ? this.pause() : this.play())
@@ -94,6 +94,9 @@ class Demo extends HTMLElement {
     this.urls = []
     for (const face of this.fonts) document.fonts.delete(face)
     this.fonts = []
+    for (const media of this.video.values()) {
+      if (media instanceof HTMLVideoElement) media.remove()
+    }
     this.video.clear()
   }
   async load(input: string | Composition) {
@@ -154,6 +157,10 @@ class Demo extends HTMLElement {
               video.muted = true
               video.playsInline = true
               video.preload = 'auto'
+              // WebKit can report successful seeks without painting detached or display:none videos.
+              video.setAttribute('aria-hidden', 'true')
+              video.inert = true
+              this.shadowRoot!.append(video)
               this.video.set(track, video)
               const loaded = until(video, 'loadeddata')
               if (stream) {
