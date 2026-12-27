@@ -7,3 +7,9 @@ Accepted for [Demogen #1](https://github.com/fractalsynapse/demogen/issues/1) an
 - Keep capture immutable. Resolve presentation anchors to media time. Offline edits, standalone and hosted playback, and silent MP4/WebM rendering share the same timeline. No JS evaluation for archive extraction.
 - Treat scenes as data. Attach by default. Require explicit trusted host networking for loopback. Own only fresh execution resources. Never publish credentials, user profiles or generated footage.
 - Require installed-package tests, repeated native capture, offline replay, both real Platfolio workflows and human review. Release, registry uploads and production promotion require separate authorization.
+
+## Candidate handoff
+
+On 2026-12-27 the maintainer confirmed FractalSynapse controls both `@fractalsynapse/demogen` and `ghcr.io/fractalsynapse/demogen`. This decision covers naming only. Registry access and publication remain separate release gates.
+
+Prepare the runner inputs outside the checkout. Bind the tested npm tarball to a specific local image ID and record the source revision and file hashes. Keep the runner inputs separate from acceptance media, authentication material and GitHub runner credentials. Check the candidate offline before connecting a disposable runner to CI.

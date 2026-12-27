@@ -33,6 +33,8 @@ jobs:
           node-version-file: .nvmrc
       - run: corepack enable && pnpm install --frozen-lockfile
       - run: pnpm build && docker build -t demogen:dev -f containers/Dockerfile .
+      - name: Verify private runner handoff and reject mismatched packages
+        run: node tests/runner.mjs
       - name: Check offline delivery and installed CLI
         run: node tests/install.mjs --desktop
       - name: Check network isolation and cancellation
