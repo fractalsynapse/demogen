@@ -1,15 +1,13 @@
-# Maintaining Scaffold
+# Maintaining Demogen
 
-This document governs development of this instruction package only. It is excluded
-from the portable starter; target projects retain their own maintenance policies.
+Use the versions pinned in .nvmrc and package.json. Run `pnpm install --frozen-lockfile`, `pnpm verify`, the Docker build in the README and `pnpm capture:test`. Run `node tests/native.mjs --soak` for sustained capture. Keep acceptance recordings private. Review [qualification](checklist.md) before release.
 
 ## Change workflow
 
 - Track changes in an issue with observable acceptance. Read-only audits need no branch.
 - Work on an issue-linked branch from fetched origin/staging; use the codex prefix.
   Preserve existing edits. Never commit directly to staging or main.
-- Record changed intent before changing the package. Validate guidance as documentation
-  and decision procedures; this repository has no application build or runtime suite.
+- Record changed intent in [design decisions](decisions.md) before changing behavior. Check documentation links and examples against the installed package.
 - Commit coherent changes with a type, description and issue reference. Add a human-readable
   entry under Unreleased in CHANGELOG.md for user/developer-visible changes.
 - Open a PR against staging with its problem, result, evidence, limitations and a
@@ -40,3 +38,5 @@ maintainer may approve/merge the release PR to main and authorize publication. R
 candidate scope, acceptance and checks when its source changes. Retain published tag
 identities; corrections use a new version. Follow the forge's verified closure behavior
 and this release policy. Do not close issues solely because they are old.
+
+See the [distribution inventory](distribution.md) before preparing a release.

@@ -1,0 +1,31 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist/types",
+    "rootDir": "src"
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../packages/core"
+    },
+    {
+      "path": "../../packages/scene"
+    },
+    {
+      "path": "../../packages/browser-playwright"
+    },
+    {
+      "path": "../../packages/desktop-x11"
+    },
+    {
+      "path": "../../packages/interaction-human"
+    },
+    {
+      "path": "../../packages/capture-gstreamer"
+    },
+    {
+      "path": "../../packages/renderer"
+    }
+  ]
+}

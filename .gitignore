@@ -12,3 +12,11 @@
 Thumbs.db
 *.swp
 *.swo
+
+node_modules/
+dist/
+*.tsbuildinfo
+*.tgz
+.demogen/.cache/
+.demogen/output/
+test-results/

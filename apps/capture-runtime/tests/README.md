@@ -1,0 +1,1 @@
+Run `pnpm capture:test` against the local image. The controlled fixture checks a real native selector and file round trip. Run `node tests/native.mjs --soak` to enforce the raw frame gap limit over five minutes. Use `node tests/surfaces.mjs /new/private/directory` for the additional visual probe. Review the private recording before reporting surface support.
