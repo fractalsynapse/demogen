@@ -14,6 +14,11 @@ it('isolates presentation edits and rejects assets escaping the project', () => 
     first.scene.overlays[0].text = 'Edited'
     writeFileSync(path, JSON.stringify(first.scene))
     expect(load(root, 'welcome').fingerprint).toBe(first.fingerprint)
+    first.scene.layouts = [{ start: 0, duration: '2s', screen: false, asset: 'assets/title.svg' }]
+    writeFileSync(path, JSON.stringify(first.scene))
+    expect(() => load(root, 'welcome')).toThrow(/Missing asset assets\/title.svg/)
+    writeFileSync(join(root, 'assets/title.svg'), '<svg/>')
+    expect(load(root, 'welcome').fingerprint).toBe(first.fingerprint)
     first.scene.steps.push({ click: { label: 'Continue' } })
     writeFileSync(path, JSON.stringify(first.scene))
     expect(load(root, 'welcome').fingerprint).not.toBe(first.fingerprint)

@@ -94,7 +94,7 @@ Use back, forward or reload with true. Move, hover, doubleClick, check, uncheck 
 
 A step hold records time. Presentation holds freeze a captured frame without recapturing. Step ids anchor to action start. The reserved start and end anchors delimit source time. Use trim with start and end, or add offsets with spaces such as `choose + 100ms`. Keep presentation starts inside the trim. Changes to steps, identity configuration, environment, interaction or fixture bytes require a new capture.
 
-Layers draw in YAML order using 1920 × 1080 pixel coordinates. Choose text, caption, image or video. Supply text or an asset, start and duration. Optional fields include x, y, width, height, opacity, fadeIn and fadeOut. A theme supplies color, background, size and a WOFF2 font path. Prefer WebM VP8 for portable silent video overlays. MP4 decoding depends on the browser build. The archive includes source pixels even outside the trim and underneath overlays. Never use an overlay or trim as redaction.
+[Screen layouts](layouts.md) control the background and workflow frame. Overlay layers draw in YAML order using 1920 × 1080 pixel coordinates. Choose text, caption, image or video. Supply text or an asset, start and duration. Optional fields include x, y, width, height, opacity, fadeIn and fadeOut. A theme supplies color, background, size and a WOFF2 font path. Prefer WebM VP8 for portable silent video overlays. MP4 decoding depends on the browser build. The archive includes source pixels even outside the trim and underneath overlays. Never use an overlay or trim as redaction.
 
 ## Browser API
 

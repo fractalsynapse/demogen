@@ -4,7 +4,7 @@ Registers the demogen-player element and a shared catalog.
 
 ## Contract
 
-A browser Cordis context supplies timeline and opacity. See the [event and control API](../../docs/guide.md). Required injections are none outside the bundle. There are no optional services. See the [public entry point](src/index.ts) for TypeScript signatures. Configuration flows through the [versioned project and scene data](../../docs/guide.md) or the caller. The enclosing [Cordis context](../../docs/architecture.md) owns service registration.
+A browser Cordis context supplies timeline, opacity and layout services. The layout service paints the background and optional desktop frame before foreground layers. See [layout options](../../docs/layouts.md). See the [event and control API](../../docs/guide.md). Required injections are none outside the bundle. There are no optional services. See the [public entry point](src/index.ts) for TypeScript signatures. Configuration flows through the [versioned project and scene data](../../docs/guide.md) or the caller. The enclosing [Cordis context](../../docs/architecture.md) owns service registration.
 
 ## Usage and recovery
 

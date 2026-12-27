@@ -1,4 +1,4 @@
-import { identifier } from '@demogen/scene'
+import { identifier, screen, solid } from '@demogen/scene'
 import { z } from 'zod'
 
 const number = z.number()
@@ -11,6 +11,7 @@ const layer = z.strictObject({
   start: ms,
   duration: positive,
   text: z.string().optional(),
+  align: z.enum(['left', 'center', 'right']).optional(),
   asset: asset.optional(),
   font: asset.optional(),
   x: number,
@@ -34,6 +35,20 @@ export const archiveSchema = z.strictObject({
   source: asset,
   assets: z.record(asset, z.strictObject({ hash: digest, type: z.string(), data: z.string() })),
   layers: z.array(layer),
+  layouts: z
+    .array(
+      z.strictObject({
+        start: ms,
+        duration: positive,
+        fadeIn: ms,
+        fadeOut: ms,
+        background: solid,
+        asset: asset.optional(),
+        fit: z.enum(['contain', 'cover']),
+        screen,
+      }),
+    )
+    .optional(),
   chapters: z.array(z.strictObject({ title: z.string(), time: ms })),
   events: z.array(z.strictObject({ id: identifier, action: z.string(), start: ms, end: ms })),
   clips: z.array(z.strictObject({ time: ms, start: ms, duration: positive, freeze: z.boolean() })).min(1),

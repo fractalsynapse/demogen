@@ -60,6 +60,24 @@ demogen video render .demogen/output/welcome/welcome.js --format mp4
 
 The output directory holds a portable `.demogen` archive, a standalone script, a static `web/` directory, an MP4 and a WebM. Keep `.demogen/.cache` for future edits. The original desktop pointer and application pixels remain part of the recording.
 
+## Frame a workflow or add a title page
+
+Use a timed layout to keep the desktop running beside a caption. The frame preserves the browser's aspect ratio. This example fits the welcome recording.
+
+```yaml
+layouts:
+  - start: 500ms
+    duration: 2400ms
+    background: "#101e42"
+    screen: {x: 600, y: 180, width: 1280, radius: 20, border: 3}
+    fadeIn: 300ms
+    fadeOut: 300ms
+overlays:
+  - {kind: text, text: "Your dashboard", start: 500ms, duration: 2s, x: 40, y: 482, width: 520, background: transparent}
+```
+
+Set `screen: false` to insert a title or full-screen video. The recording pauses by default and resumes when the layout ends. The [layout guide](docs/layouts.md) includes complete YAML, background images and video transitions.
+
 ## Add a guided replay
 
 The [overlay guide](docs/overlays.md) shows how to pause a recording, play a video inset and fade in a lower third with a separate caption. Rebuild the scene from its saved capture after changing the presentation.

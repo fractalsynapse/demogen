@@ -31,6 +31,7 @@ export type Target = z.infer<z.ZodObject<typeof locator>>
 const element = target({})
 const styles = {
   color: z.string().optional(),
+  align: z.enum(['left', 'center', 'right']).optional(),
   background: z.string().optional(),
   size: z.number().positive().optional(),
   font: file.optional(),
@@ -52,6 +53,42 @@ const overlay = z
     ...styles,
   })
   .refine((o) => (['image', 'video'].includes(o.kind) ? !!o.asset : !!o.text), 'Layer requires text or asset')
+export const solid = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Expected a six-digit hex color')
+export const screen = z.union([
+  z.literal(false),
+  z
+    .strictObject({
+      x: z.number().nonnegative().optional(),
+      y: z.number().nonnegative().optional(),
+      width: z.number().positive().max(1920),
+      height: z.number().positive().max(1080).optional(),
+      radius: z.number().nonnegative().optional(),
+      border: z.number().nonnegative().optional(),
+      borderColor: solid.optional(),
+    })
+    .refine((f) => {
+      const h = f.height ?? (f.width * 9) / 16
+      return (
+        (f.x ?? 0) + f.width <= 1920 &&
+        (f.y ?? 0) + h <= 1080 &&
+        (f.border ?? 0) * 2 < (Math.min(f.width, (h * 16) / 9) * 9) / 16
+      )
+    }, 'Screen frame must fit the canvas and leave space inside the border'),
+])
+const layout = z.strictObject({
+  start: time,
+  duration: duration.refine((v) => ms(v) > 0, 'Expected a positive layout duration'),
+  background: solid.optional(),
+  asset: z
+    .string()
+    .regex(/\.(svg|png|jpg|jpeg|webp|mp4|webm)$/i)
+    .optional(),
+  fit: z.enum(['contain', 'cover']).optional(),
+  screen,
+  pause: z.boolean().optional(),
+  fadeIn: duration.optional(),
+  fadeOut: duration.optional(),
+})
 const actions = {
   navigate: file,
   back: z.literal(true),
@@ -130,6 +167,7 @@ export const schemas = {
     user: identifier.optional(),
     theme: identifier.optional(),
     steps: z.array(step).min(1),
+    layouts: z.array(layout).default([]),
     overlays: z.array(overlay).default([]),
     chapters: z.array(z.strictObject({ title: file, start: time })).default([]),
     holds: z.array(z.strictObject({ start: time, duration })).default([]),
@@ -155,7 +193,7 @@ export function checkAnchors(scene: Scene) {
     if (ids.has(id)) throw Error('Duplicate or reserved anchor ' + id)
     ids.add(id)
   }
-  for (const t of [...scene.overlays, ...scene.holds, ...scene.chapters]
+  for (const t of [...scene.overlays, ...scene.layouts, ...scene.holds, ...scene.chapters]
     .map((x) => x.start)
     .concat(scene.trim ? [scene.trim.start, scene.trim.end] : [])) {
     if (typeof t === 'string' && !duration.safeParse(t).success && !ids.has(t.split(/\s/)[0]))

@@ -107,6 +107,7 @@ export function load(root: string, name: string, environment?: string): Plan {
   const files = scene.steps.flatMap((s) =>
     s.upload ? [asset(s.upload.file)] : s.download?.expect ? [asset(s.download.expect)] : [],
   )
+  for (const layout of scene.layouts) if (layout.asset) asset(layout.asset)
   for (const layer of scene.overlays) {
     if (layer.asset) asset(layer.asset)
     if (layer.font) asset(layer.font)
