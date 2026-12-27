@@ -6,7 +6,7 @@ Demogen records repeatable browser demonstrations from YAML. A Cordis CLI direct
 
 ## Build and install
 
-Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. The npm package and image are release candidates. Build both locally from the same checkout.
+Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. The CLI `@fractalsynapse/demogen` and image `ghcr.io/fractalsynapse/demogen` are unpublished release candidates. Build both locally from the same checkout.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -88,3 +88,7 @@ The default environment attaches to an existing service. Managed Compose mode re
 Run `pnpm verify` to check package boundaries, types, tests, builds and installation of the actual npm tarball. With the local image selected, run `pnpm desktop:test` for managed and attached environments, cancellation and offline export checks. Use `pnpm capture:test` for ten native round trips. The [qualification ledger](docs/checklist.md) distinguishes local results from release approval.
 
 The CLI ships the browser bundle and project, scene, environment, user, theme and composition JSON schemas in its dist directory. See the [plugin guide](docs/architecture.md) to add a command or provider. The [Platfolio runbook](docs/platfolio.md) covers marketplace discovery and signed-in feedback with attachment verification.
+
+## Prepare a private acceptance run
+
+Follow the [runner setup](docs/distribution.md#prepare-a-private-runner) to verify and package the installed CLI, player, notices and matching Docker image. In an isolated Platfolio checkout, `pnpm run demo:acceptance` captures both workflows, stops the application stacks, edits the presentations and checks offline playback and video export. Keep generated media outside Git.

@@ -24,7 +24,7 @@ The implementation under test is Demogen `dafb0ad36b577e9c1c3ef9ddfbfd23fb883aa4
 - **M5** Both Platfolio stacks were shut down before changing a caption, logo and fade length. Both archives matched byte-for-byte when separately rebuilt from the retained cache. Playback, seek, multiple instances and chapter selection passed in all three browser engines with outbound networking disabled. A large standalone WebM required a MediaSource path on WebKit.
 - **M6** Both 1920 × 1080, 30 fps silent output pairs passed media inspection. A comparison with the offline player sampled 14 marketplace frames and 10 feedback frames across chapters, overlays, fades and endpoints. Maximum mean absolute RGB channel difference at 480 × 270 was 5.494 on a 0–255 scale. This sampled check cannot certify every frame.
 - **M7** The private intake received a signed-in report through the feedback frame. Downloaded content matched the local text fixture. Both scenes recorded a maximum pre-normalization gap of 33.334 ms on the full local run.
-- **M8** Keep human review, integrated staging acceptance, controlled-runner execution, namespace confirmation and redistribution review open until explicitly verified. No publication is authorized.
+- **M8** The requester gave this pair a positive visual review and reported no defects. Review applies to these recordings only. See the staging results below for the subsequent candidate.
 
 ## Delivery measurements
 
@@ -33,7 +33,19 @@ The implementation under test is Demogen `dafb0ad36b577e9c1c3ef9ddfbfd23fb883aa4
 | Marketplace | 28.267 s | 11,911,303 | 8,805,346 | 2,368,368 | 3,554,570 |
 | Feedback | 30.333 s | 15,000,692 | 11,097,699 | 1,997,846 | 4,192,913 |
 
-In Chromium the feedback player check took 1,858 ms for two standalone instances and 520 ms for one hosted instance. These times include page creation, initial rendering, seeking, playback and chapter navigation. The 1.2 s seek took 83 ms and 99 ms respectively. Reported JS heap samples were 177 MB and 10 MB. Heap samples are approximate and exclude native decoder memory. The different player counts limit direct comparison. First-paint latency remains unmeasured. Hosted files can be cached separately. Use MP4 when small transfer size matters more than programmatic control.
+In Chromium the feedback player check took 1,858 ms for two standalone instances and 520 ms for one hosted instance. These times include page creation, initial rendering, seeking, playback and chapter navigation. The 1.2 s seek took 83 ms and 99 ms respectively. Reported JS heap samples were 177 MB and 10 MB. Heap samples are approximate and exclude native decoder memory. The different player counts limit direct comparison. A separate single-player Chromium check measured time to the first drawn frame using loadedmetadata. The marketplace script took 926 ms and its local hosted version took 69 ms. Feedback took 1,252 ms standalone and 80 ms hosted. Standalone measurements include script injection and hosted measurements use loopback HTTP. Hosted files can be cached separately. Use MP4 when small transfer size matters more than programmatic control.
+
+## Staging verification on 2026-12-27
+
+[Demogen #2](https://github.com/fractalsynapse/demogen/pull/2) integrated at `26805d65a119220055680488c431b020cf5c3508` and [Platfolio #754](https://github.com/fractalsynapse/platfolio/pull/754) at `8cd8ca8925ef07933892b996de921313c52e0f68`. The package hash and Docker image ID match the table above.
+
+- The clean Demogen staging build passed `pnpm verify`. Platfolio's full verification on PR head `4f79b504e` reported 1,066 passing tests, 49 skipped and no failures. One full run and two additional feedback runs used fresh environments on that head.
+- The sustained recording on this image lasted 313.8 s. It recorded 9,414 frames in 24,175,786 bytes, 235 CPU seconds and peak RSS of 148,036 KiB. Maximum raw frame interval was 33.334 ms, maximum arrival interval was 43.015 ms and maximum queue depth was one.
+- The integrated local acceptance command passed. Marketplace lasted 28.000 s and signed-in feedback lasted 28.833 s. Both maximum source gaps were 33.334 ms. The isolated stacks were removed before the caption, logo and fade edits. A second offline rebuild reproduced both archives byte-for-byte.
+- Both standalone and hosted checks passed in Chromium, Firefox and WebKit. The private review page also switched between both standalone files and navigated chapters offline in each engine. Across both video formats, 14 marketplace and 10 feedback samples had a maximum mean absolute RGB channel difference of 5.507 out of 255.
+- The [private runner bundle](distribution.md#prepare-a-private-runner) passed local checksum verification and Docker reload by image ID. A modified player was rejected. The maintainer confirmed both namespaces.
+
+Keep the new recordings separate from the original review. Record human review against the specific pair, run the restricted manual job when available and complete redistribution review before release. No publication is authorized.
 
 ## Reproduction and remaining gates
 

@@ -9,3 +9,9 @@ Follow [Platfolio issue 752](https://github.com/fractalsynapse/platfolio/issues/
 5. Repeat with three fresh private environments. Verify owned Compose resources are gone. Compare offline playback to both encoded videos at normal speed. Review cursor, scrolling, dwell, dropdown highlight, typography, visual obstruction and exposed information. Record reviewer, candidate pair, date, decision and defects. A passing command leaves human review pending.
 
 Staging and release remain separate. Follow each repository's required reviews, run integrated checks on staging and obtain release authorization before promotion or registry publication.
+
+## Manual CI
+
+Use the [private runner handoff](distribution.md#prepare-a-private-runner) to provision a disposable, access-controlled Linux x86-64 runner with Docker and Compose. Restrict its use to trusted workflows. The job requires the labels `self-hosted`, `linux` and `demogen`. Limit the `demo-acceptance` environment to trusted staging and main revisions. Set its variables to the verified `DEMOGEN_TARBALL` absolute path, `DEMOGEN_SHA256` tarball hash and `DEMOGEN_IMAGE` full image ID.
+
+[GitHub requires the workflow on the default branch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) for manual dispatch. After maintainer promotion, select **Private demo acceptance** in Platfolio Actions, choose the verified revision's branch and run the job. Check the revision in the sanitized report. Keep the private runner's temporary recordings and log accessible only to reviewers until review finishes, then destroy the runner and scratch data. The workflow uploads no media.
