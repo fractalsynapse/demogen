@@ -1,0 +1,50 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/scene"
+    },
+    {
+      "path": "packages/project"
+    },
+    {
+      "path": "packages/commands"
+    },
+    {
+      "path": "packages/environment-compose"
+    },
+    {
+      "path": "packages/runtime-docker"
+    },
+    {
+      "path": "packages/composition"
+    },
+    {
+      "path": "packages/player"
+    },
+    {
+      "path": "packages/desktop-x11"
+    },
+    {
+      "path": "packages/browser-playwright"
+    },
+    {
+      "path": "packages/interaction-human"
+    },
+    {
+      "path": "packages/capture-gstreamer"
+    },
+    {
+      "path": "packages/renderer"
+    },
+    {
+      "path": "apps/cli"
+    },
+    {
+      "path": "apps/capture-runtime"
+    }
+  ]
+}

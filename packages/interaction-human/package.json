@@ -1,0 +1,13 @@
+{
+  "name": "@demogen/interaction-human",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@demogen/core": "workspace:*",
+    "@demogen/scene": "workspace:*",
+    "@demogen/desktop-x11": "workspace:*",
+    "@demogen/browser-playwright": "workspace:*"
+  }
+}

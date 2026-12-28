@@ -1,0 +1,4 @@
+*
+!containers/
+!apps/capture-runtime/dist/
+!node_modules/playwright-core/

@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.1.0] — pending release
+
+### Added
+
+- Test branch pushes and integration PRs, deploy the main image, then release matching container and CLI versions from numeric tags (#1).
+- Compose framed screen recordings over backgrounds, add multiline text and insert title or video pages with fades (#1).
+- Introduce the Demogen CLI, Cordis capture runtime, YAML scenes, web player and video rendering (#1).
+- Verify and package the CLI, player and optional Docker image for a private acceptance runner (#1).
+- Add a guided replay example and pixel tests for captions, overlapping layers, fades and video insets (#1).
+
+### Fixed
+
+- Keep desktop and inset frames visible on WebKit when loading and seeking offline presentations (#1).
+
 ### Changed
 
 - Make agent guidance a generic, technology-neutral starter (#1).

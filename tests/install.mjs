@@ -1,0 +1,252 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { once } from 'node:events'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const cwd = mkdtempSync(join(tmpdir(), 'demogen-install-'))
+try {
+  const tar = execFileSync('npm', ['pack', '--silent', '--pack-destination', cwd], {
+    cwd: 'apps/cli',
+    encoding: 'utf8',
+  }).trim()
+  execFileSync(
+    'npm',
+    ['install', '--offline', '--no-audit', '--ignore-scripts', '--no-fund', join(cwd, tar)],
+    { cwd },
+  )
+  const run = (...args) =>
+    execFileSync(join(cwd, 'node_modules/.bin/demogen'), args, { cwd, encoding: 'utf8' })
+  assert.match(run('--help'), /scene capture/)
+  assert.equal(run('--version').trim(), JSON.parse(readFileSync('apps/cli/package.json', 'utf8')).version)
+  run('project', 'init')
+  assert.deepEqual(JSON.parse(run('project', 'validate', '--json')), ['welcome'])
+  assert.ok(existsSync(join(cwd, 'node_modules/@fractalsynapse/demogen/dist/scene.schema.json')))
+  assert.throws(() => run('scene', 'validate', 'missing'))
+  if (process.argv.includes('--desktop')) {
+    const image = process.env.DEMOGEN_IMAGE ?? 'demogen:dev'
+    process.env.DEMOGEN_IMAGE = image
+    const env = join(cwd, '.demogen/environments/local.yaml')
+    const portFinder = createServer()
+    portFinder.listen(0, '127.0.0.1')
+    await once(portFinder, 'listening')
+    const port = portFinder.address().port
+    portFinder.close()
+    await once(portFinder, 'close')
+    const url = 'http://127.0.0.1:' + port
+    writeFileSync(
+      env,
+      JSON.stringify({ version: 1, url, network: 'host', lifecycle: 'managed', compose: ['service.yaml'] }),
+    )
+    writeFileSync(
+      join(cwd, '.demogen/service.yaml'),
+      JSON.stringify({
+        services: {
+          site: {
+            image,
+            entrypoint: ['python3', '-m', 'http.server', '8000', '--directory', '/srv'],
+            ports: ['127.0.0.1:' + port + ':8000'],
+            volumes: ['data:/srv'],
+          },
+        },
+        volumes: { data: {} },
+      }),
+    )
+    run('scene', 'capture', 'welcome')
+    await assert.rejects(fetch(url))
+    const dir = join(cwd, '.demogen/output/welcome')
+    const cache = readFileSync(join(cwd, '.demogen/.cache/welcome/current'), 'utf8')
+    copyFileSync(join(cache, 'capture.webm'), join(cwd, '.demogen/assets/inset.webm'))
+    writeFileSync(
+      join(cwd, '.demogen/assets/logo.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect fill="red" width="100" height="100"/></svg>',
+    )
+    for (const [color, width, height] of [
+      ['black', 640, 380],
+      ['white', 320, 140],
+    ]) {
+      writeFileSync(
+        join(cwd, `.demogen/assets/${color}.svg`),
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect fill="${color}" width="100%" height="100%"/></svg>`,
+      )
+    }
+    execFileSync('docker', [
+      'run',
+      '--rm',
+      '--network',
+      'none',
+      '--user',
+      process.getuid() + ':' + process.getgid(),
+      '-v',
+      join(cwd, '.demogen/assets') + ':/assets',
+      '--entrypoint',
+      'ffmpeg',
+      image,
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=lime:s=120x120:r=30:d=1[a];color=blue:s=120x120:r=30:d=1[b];[a][b]concat=n=2:v=1:a=0',
+      '-c:v',
+      'libvpx',
+      '-g',
+      '15',
+      '/assets/color.webm',
+    ])
+    writeFileSync(
+      join(cwd, '.demogen/scenes/welcome.yaml'),
+      `version: 1
+id: welcome
+steps:
+  - navigate: /
+  - hold: 3s
+chapters: [{title: Intro, start: 1s}]
+holds: [{start: 1s, duration: 700ms}]
+layouts:
+  - {start: 0, duration: 400ms, screen: false, pause: false, background: "#ffff00"}
+  - start: 500ms
+    duration: 1300ms
+    asset: assets/logo.svg
+    fit: cover
+    screen: {x: 1280, y: 40, width: 576, radius: 40, border: 16, borderColor: "#00ff00"}
+  - {start: 1200ms, duration: 1600ms, screen: false, asset: assets/color.webm, fit: cover}
+overlays:
+  - {kind: caption, text: "Offline demo", start: 0, duration: 3s, fadeIn: 1s, fadeOut: 1s}
+  - {kind: image, asset: assets/logo.svg, start: 0, duration: 3s, width: 100, height: 100}
+  - {kind: video, asset: assets/inset.webm, start: 500ms, duration: 2s, x: 420, width: 480, height: 270}
+  - {kind: image, asset: assets/black.svg, start: 0, duration: 3400ms, x: 1100, y: 280, width: 640, height: 380}
+  - {kind: image, asset: assets/white.svg, start: 500ms, duration: 2s, x: 1160, y: 300, width: 320, height: 140, opacity: 0.8, fadeIn: 500ms, fadeOut: 500ms}
+  - {kind: image, asset: assets/logo.svg, start: 0, duration: 3400ms, x: 1280, y: 360, width: 100, height: 100}
+  - {kind: text, text: Heading, background: transparent, start: 0, duration: 3400ms, x: 1160, y: 480, width: 320, height: 65}
+  - {kind: caption, text: Caption, background: transparent, start: 0, duration: 3400ms, x: 1160, y: 560, width: 320, height: 65}
+  - {kind: video, asset: assets/color.webm, start: 500ms, duration: 2s, x: 1500, y: 300, width: 120, height: 120}
+  - {kind: video, asset: assets/color.webm, start: 1s, duration: 2s, x: 1500, y: 450, width: 120, height: 120}
+`,
+    )
+    run('composition', 'build', 'welcome', '--format', 'web')
+    run('export', 'standalone', 'welcome')
+    const testPlayer = () =>
+      execFileSync(
+        'docker',
+        [
+          'run',
+          '--rm',
+          '--init',
+          '--shm-size=1g',
+          '--network',
+          'none',
+          '-v',
+          dir + ':/samples/welcome:ro',
+          '--entrypoint',
+          'node',
+          image,
+          '/app/check-player.mjs',
+          '/samples/welcome',
+        ],
+        { stdio: 'inherit' },
+      )
+    testPlayer()
+    for (const [ext, format] of [
+      ['js', 'mp4'],
+      ['demogen', 'webm'],
+    ]) {
+      run('video', 'render', join(dir, 'welcome.' + ext), '--format', format)
+      const rgb = execFileSync('docker', [
+        'run',
+        '--rm',
+        '--network',
+        'none',
+        '-v',
+        dir + ':/samples:ro',
+        '--entrypoint',
+        'ffmpeg',
+        image,
+        '-v',
+        'error',
+        '-ss',
+        '1.2',
+        '-i',
+        '/samples/welcome.' + format,
+        '-frames:v',
+        '1',
+        '-vf',
+        'crop=16:16:180:120,scale=1:1',
+        '-pix_fmt',
+        'rgb24',
+        '-f',
+        'rawvideo',
+        '-',
+      ])
+      assert.ok(rgb[0] > 210 && rgb[1] < 45 && rgb[2] < 45, 'Logo missing from ' + format)
+    }
+    execFileSync(
+      'docker',
+      [
+        'run',
+        '--rm',
+        '--init',
+        '--network',
+        'none',
+        '--shm-size=1g',
+        '-v',
+        dir + ':/samples:ro',
+        '-v',
+        join(process.cwd(), 'tests/overlays.mjs') + ':/app/overlays.mjs:ro',
+        '--entrypoint',
+        'node',
+        image,
+        '/app/overlays.mjs',
+      ],
+      { stdio: 'inherit' },
+    )
+    // Exercise large-blob seeking with two offline players. Keep the real capture intact.
+    const sample = mkdtempSync(join(cwd, 'generated-'))
+    execFileSync('docker', [
+      'run',
+      '--rm',
+      '--network',
+      'none',
+      '--user',
+      process.getuid() + ':' + process.getgid(),
+      '-v',
+      sample + ':/sample',
+      '--entrypoint',
+      'ffmpeg',
+      image,
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=1920x1080:rate=30,noise=alls=12:allf=t',
+      '-t',
+      '5',
+      '-c:v',
+      'libvpx',
+      '-deadline',
+      'realtime',
+      '-cpu-used',
+      '8',
+      '-threads',
+      '4',
+      '-b:v',
+      '32M',
+      '-g',
+      '30',
+      '/sample/capture.webm',
+    ])
+    assert.ok(statSync(join(sample, 'capture.webm')).size > 10 * 1024 * 1024)
+    const meta = JSON.parse(readFileSync(join(cache, 'result.json'), 'utf8'))
+    writeFileSync(join(sample, 'result.json'), JSON.stringify({ ...meta, duration: 5000 }))
+    writeFileSync(join(cwd, '.demogen/.cache/welcome/current'), sample)
+    run('composition', 'build', 'welcome', '--format', 'web')
+    run('export', 'standalone', 'welcome')
+    testPlayer()
+  }
+  console.log('Installed CLI passed', tar)
+} finally {
+  rmSync(cwd, { recursive: true })
+}

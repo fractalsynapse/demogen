@@ -1,0 +1,27 @@
+# Demogen design decisions
+
+Accepted for [Demogen #1](https://github.com/fractalsynapse/demogen/issues/1) and [Platfolio #752](https://github.com/fractalsynapse/platfolio/issues/752).
+
+- Ship a scoped npm executable. Separate Cordis assemblies run the CLI, Linux container and browser player. Contract packages define capabilities. Providers own resources and register reversible effects.
+- Capture the entire isolated X11 desktop at 1920 × 1080, 30 fps. Use headed Chromium, Playwright observation, XTEST gestures, GTK dialogs and GStreamer. Keep the real pointer in the recording. Never replace a recorded action with a DOM shortcut.
+- Keep capture immutable. Resolve presentation anchors to media time. Offline edits, standalone and hosted playback, and silent MP4/WebM rendering share the same timeline. No JS evaluation for archive extraction.
+- Treat scenes as data. Attach by default. Require explicit trusted host networking for loopback. Own only fresh execution resources. Never publish credentials, user profiles or generated footage.
+- Require installed-package tests, repeated native capture, offline replay, both real Platfolio workflows and human review. Release, registry uploads and production promotion require separate authorization.
+
+## Candidate handoff
+
+On 2026-12-27 the maintainer confirmed FractalSynapse controls both `@fractalsynapse/demogen` and `ghcr.io/fractalsynapse/demogen`. This decision covers naming only. Registry access and publication remain separate release gates.
+
+Prepare the runner inputs outside the checkout. Bind the tested npm tarball to a specific local image ID and record the source revision and file hashes. Keep the runner inputs separate from acceptance media, authentication material and GitHub runner credentials. Check the candidate offline before connecting a disposable runner to CI.
+
+## Overlay rendering and browser verification
+
+Check rendered pixels as well as playback events. Linux WebKit in the pinned image reported successful seeks but drew no pixels from detached or display-hidden video tracks. Keep muted decoder elements in layout inside the player, transparent and inaccessible to pointer and keyboard input. Remove them on replacement or disconnect. The canvas remains the only visible presentation surface.
+
+## Screen layouts
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), keep the desktop recording immutable. Timed layouts compose a solid, image or video background, an optional aspect-preserving screen frame, then the existing overlays. A hidden screen inserts a hold by default so a title or cutaway does not consume recorded actions. Framed screens run by default. Layouts use the same anchors and presentation clock as overlays. Reject overlapping layouts after retiming. With no layout, retain the original full-screen output and archive shape. Resolve all geometry and transitions in the shared player for both web and encoded exports.
+
+## GitHub Actions and npm registration
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), test feature branches, staging and integration PRs without registry write access. A push to main tests the runtime before publishing its commit image and updating latest. A bare major.minor.patch tag on main history promotes that same manifest, then publishes the matching public CLI through npm trusted publishing from release.yml. Keep id-token permission in the npm job alone. Staging the first 0.1.0 package on npm registers the name for trust configuration. Reject that pending upload before the first tag so the workflow can publish the verified archive.

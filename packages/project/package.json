@@ -1,0 +1,11 @@
+{
+  "name": "@demogen/project",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@demogen/scene": "workspace:*",
+    "@demogen/core": "workspace:*"
+  }
+}

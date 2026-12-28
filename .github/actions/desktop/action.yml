@@ -1,0 +1,32 @@
+name: Test the desktop image
+description: Build and exercise the exact Linux image used for publication
+runs:
+  using: composite
+  steps:
+    - name: Build the desktop
+      shell: bash
+      run: |
+        docker build -f containers/Dockerfile -t demogen:dev \
+          --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+    - name: Verify private runner handoff and reject mismatched packages
+      shell: bash
+      run: node tests/runner.mjs
+    - name: Check offline delivery and installed CLI
+      shell: bash
+      run: node tests/install.mjs --desktop
+    - name: Check network isolation and cancellation
+      shell: bash
+      run: node tests/cancel.mjs
+    - name: Exercise native pickers, popups, drag and browser dialogs
+      shell: bash
+      run: node tests/surfaces.mjs "$RUNNER_TEMP/private-surfaces"
+    - name: Exercise native interactions
+      shell: bash
+      run: pnpm capture:test
+      env:
+        REPETITIONS: ${{ github.event_name == 'workflow_dispatch' && '10' || '1' }}
+    - name: Measure five minutes of raw frame times
+      if: github.event_name == 'workflow_dispatch'
+      shell: bash
+      run: node tests/native.mjs --soak

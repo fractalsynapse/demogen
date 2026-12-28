@@ -1,0 +1,31 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist/types",
+    "rootDir": "src"
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../packages/core"
+    },
+    {
+      "path": "../../packages/scene"
+    },
+    {
+      "path": "../../packages/project"
+    },
+    {
+      "path": "../../packages/commands"
+    },
+    {
+      "path": "../../packages/environment-compose"
+    },
+    {
+      "path": "../../packages/runtime-docker"
+    },
+    {
+      "path": "../../packages/composition"
+    }
+  ]
+}

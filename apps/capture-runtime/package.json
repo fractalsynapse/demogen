@@ -1,0 +1,16 @@
+{
+  "name": "@demogen/capture-runtime",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@demogen/core": "workspace:*",
+    "@demogen/scene": "workspace:*",
+    "@demogen/browser-playwright": "workspace:*",
+    "@demogen/desktop-x11": "workspace:*",
+    "@demogen/interaction-human": "workspace:*",
+    "@demogen/capture-gstreamer": "workspace:*",
+    "@demogen/renderer": "workspace:*"
+  }
+}

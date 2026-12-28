@@ -1,0 +1,1 @@
+Run `pnpm verify` for the installed tarball smoke test. Run `node tests/install.mjs --desktop` after the Docker build to exercise a managed stack and the offline player, archive and video paths. These tests install the packed distributable into a new temporary directory.
