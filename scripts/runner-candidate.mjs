@@ -98,7 +98,7 @@ try {
     'dist/bin.js',
     'dist/player.js',
     'dist/THIRD_PARTY_NOTICES.txt',
-    ...['project', 'user', 'scene', 'theme', 'environment', 'composition'].map(
+    ...['project', 'user', 'scene', 'theme', 'environment', 'composition', 'voice'].map(
       (n) => `dist/${n}.schema.json`,
     ),
   ]
