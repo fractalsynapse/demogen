@@ -45,6 +45,12 @@
     },
     {
       "path": "apps/capture-runtime"
+    },
+    {
+      "path": "packages/narration"
+    },
+    {
+      "path": "packages/voice-piper"
     }
   ]
 }

@@ -74,6 +74,34 @@ demogen video render .demogen/output/welcome/welcome.js --format mp4
 
 The output directory holds a portable `.demogen` archive, a standalone script, a static `web/` directory, an MP4 and a WebM. Keep `.demogen/.cache` for future edits. The original desktop pointer and application pixels remain part of the recording.
 
+## Build an animated scene without a capture
+
+A composition-only scene declares its duration and draws on a solid canvas.
+Use this for illustrated explainers, animated diagrams, title sequences and
+presentations made from existing media. It builds the same archive, standalone
+JavaScript and hosted player as a captured workflow.
+
+    demogen scene build explainer --format standalone
+    demogen video render .demogen/output/explainer/explainer.js --format mp4
+
+Scene compilation and web exports run on the host. MP4 and WebM encoding use
+the matching renderer image. See [composition-only scenes and motion](docs/composition-scenes.md)
+for a complete example with SVG assets, keyframes and backdrop transitions.
+
+## Add narration and selectable captions
+
+Use a recorded voiceover or generate speech from cue text with the local
+Piper provider. Narration, captions, browser clips and overlays share the
+scene timeline. Export a narrated video and a silent edition with captions.
+
+    demogen narration generate explainer
+    demogen scene build explainer --format standalone
+    demogen video render .demogen/output/explainer/explainer.demogen --format mp4
+    demogen video render .demogen/output/explainer/explainer.demogen --format mp4 --silent
+
+See the [narration guide](docs/narration.md) for voice profiles, recorded
+audio, caption tracks and provider plugins.
+
 ## Frame a workflow or add a title page
 
 Use a timed layout to keep the desktop running beside a caption. The frame preserves the browser's aspect ratio. This example fits the welcome recording.

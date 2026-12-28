@@ -265,6 +265,9 @@ importers:
       '@demogen/core':
         specifier: workspace:*
         version: link:../core
+      '@demogen/narration':
+        specifier: workspace:*
+        version: link:../narration
       '@demogen/scene':
         specifier: workspace:*
         version: link:../scene
@@ -297,6 +300,15 @@ importers:
       '@demogen/desktop-x11':
         specifier: workspace:*
         version: link:../desktop-x11
+      '@demogen/scene':
+        specifier: workspace:*
+        version: link:../scene
+
+  packages/narration:
+    dependencies:
+      '@demogen/core':
+        specifier: workspace:*
+        version: link:../core
       '@demogen/scene':
         specifier: workspace:*
         version: link:../scene
@@ -336,6 +348,15 @@ importers:
       '@demogen/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/voice-piper:
+    dependencies:
+      '@demogen/core':
+        specifier: workspace:*
+        version: link:../core
+      '@demogen/narration':
+        specifier: workspace:*
+        version: link:../narration
 
 packages:
 

@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { service } from '@demogen/core'
-import type { Plan, Target } from '@demogen/scene'
+import type { CapturePlan, Target } from '@demogen/scene'
 import { type BrowserContext, chromium, type FrameLocator, type Locator, type Page } from 'playwright-core'
 export function locate(page: Page | FrameLocator, t: Target): Locator {
   const exact = { exact: true }
@@ -43,7 +43,7 @@ export async function open() {
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'default' })
   return context
 }
-export async function login(ctx: BrowserContext, plan: Plan, values: Record<string, string>) {
+export async function login(ctx: BrowserContext, plan: CapturePlan, values: Record<string, string>) {
   const page = ctx.pages()[0]
   if (!plan.user) return
   const user = plan.user

@@ -26,6 +26,12 @@
     },
     {
       "path": "../../packages/composition"
+    },
+    {
+      "path": "../../packages/narration"
+    },
+    {
+      "path": "../../packages/voice-piper"
     }
   ]
 }

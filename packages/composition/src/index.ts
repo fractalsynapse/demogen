@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
-import { type Composition, service, version } from '@demogen/core'
+import { type Composition, type Keyframe, service, version, webVtt } from '@demogen/core'
+import { generatedVoice } from '@demogen/narration'
 import { ms, type Plan } from '@demogen/scene'
 import { archiveSchema } from './schema'
 
@@ -14,6 +15,9 @@ const mime: Record<string, string> = {
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
 }
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 const marker = '/*DEMOGEN_DATA_V1*/'
@@ -24,30 +28,84 @@ export function atomic(path: string, data: Buffer | string) {
 }
 function validateLayouts(c: Composition) {
   let end = 0
-  for (const l of c.layouts ?? []) {
+  for (const [index, l] of (c.layouts ?? []).entries()) {
     if (l.start < end - 0.001) throw Error('Screen layouts overlap at ' + l.start + 'ms')
     end = l.start + l.duration
     if (end > c.duration + 0.001) throw Error('Layout extends past the presentation')
     if (l.asset && !/^(image|video)\//.test(c.assets[l.asset]?.type ?? ''))
       throw Error('Invalid layout asset')
+    if (!c.source && l.screen) throw Error('A screen frame requires a capture')
+    if (l.transition) {
+      const previous = c.layouts?.[index - 1]
+      const isVideo = (asset?: string) => asset && c.assets[asset]?.type.startsWith('video/')
+      if (
+        c.source ||
+        !previous ||
+        Math.abs(previous.start + previous.duration - l.start) > 0.001 ||
+        isVideo(l.asset) ||
+        isVideo(previous.asset) ||
+        l.fadeIn ||
+        previous.fadeOut ||
+        l.transition.duration > l.duration
+      )
+        throw Error(
+          'Backdrop transition requires adjacent static composition layouts with no fades at the join',
+        )
+    }
   }
 }
-export function compile(plan: Plan, dir: string): Composition {
-  const meta = JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8'))
-  if (meta.fingerprint !== plan.fingerprint || meta.version !== version)
-    throw Error('Capture inputs changed. Run scene capture again')
-  const events: Composition['events'] = meta.events
+function validateTrack(cues: { start: number; duration: number }[], duration: number, name: string) {
+  let end = 0
+  for (const cue of cues) {
+    if (cue.start < end - 0.001) throw Error(name + ' cues overlap at ' + cue.start + 'ms')
+    end = cue.start + cue.duration
+    if (end > duration + 0.001) throw Error(name + ' cue extends past the presentation')
+  }
+}
+
+function validateNarration(c: Composition) {
+  validateTrack(c.narration ?? [], c.duration, 'Narration')
+  validateTrack(c.captions ?? [], c.duration, 'Caption')
+  for (const cue of c.narration ?? []) {
+    if (!c.assets[cue.asset]?.type.startsWith('audio/')) throw Error('Invalid narration audio asset')
+  }
+}
+
+function clock(total: number, events: Composition['events']) {
   const anchors = new Map(events.map((e) => [e.id, e.start]))
   anchors.set('start', 0)
-  anchors.set('end', meta.duration)
-  function position(value: number | string) {
+  anchors.set('end', total)
+  return (value: number | string) => {
     if (typeof value === 'number' || /^\d+(\.\d+)?m?s$/.test(value)) return ms(value)
     const [id, sign, delta] = value.split(/\s+/)
     const base = anchors.get(id)
     if (base === undefined) throw Error('Missing capture anchor ' + id)
     return base + (delta ? (sign === '+' ? 1 : -1) * ms(delta) : 0)
   }
-  const { scene, theme } = plan
+}
+
+function timeline(plan: Plan, dir?: string) {
+  if (!plan.env) {
+    const duration = ms(plan.scene.duration)
+    const position = clock(duration, [])
+    return {
+      duration,
+      events: [],
+      clips: [],
+      time(value: number | string) {
+        const t = position(value)
+        if (t < 0 || t > duration) throw Error('Cue outside composition duration: ' + value)
+        return t
+      },
+    }
+  }
+  if (!dir) throw Error('Run scene capture ' + plan.scene.id + ' first')
+  const meta = JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8'))
+  if (meta.fingerprint !== plan.fingerprint || meta.version !== version)
+    throw Error('Capture inputs changed. Run scene capture again')
+  const events: Composition['events'] = meta.events
+  const position = clock(meta.duration, events)
+  const { scene } = plan
   const start = position(scene.trim?.start ?? 0),
     end = position(scene.trim?.end ?? 'end')
   if (!(start >= 0 && start < end && end <= meta.duration)) throw Error('Invalid trim range')
@@ -71,11 +129,31 @@ export function compile(plan: Plan, dir: string): Composition {
     from = h.at
   }
   append(from, end - from, false)
-  const time = (v: string | number) => {
-    const t = position(v)
-    if (t < start || t > end) throw Error('Cue outside trim ' + v)
-    return t - start + holds.filter((h) => h.at < t).reduce((s, h) => s + h.duration, 0)
+  return {
+    clips,
+    duration,
+    events,
+    time(value: number | string) {
+      const t = position(value)
+      if (t < start || t > end) throw Error('Cue outside trim ' + value)
+      return t - start + holds.filter((h) => h.at < t).reduce((s, h) => s + h.duration, 0)
+    },
   }
+}
+
+function keyframes(frames: NonNullable<Plan['scene']['overlays'][number]['animation']>) {
+  let previous: Keyframe = { at: 0, x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, reveal: 1, easing: 'linear' }
+  const result = ms(frames[0].at) ? [previous] : []
+  for (const frame of frames) {
+    previous = { ...previous, ...frame, at: ms(frame.at), easing: frame.easing ?? 'linear' }
+    result.push(previous)
+  }
+  return result
+}
+
+export function compile(plan: Plan, dir?: string, checkOnly = false): Composition {
+  const { scene, theme } = plan
+  const { clips, duration, events, time } = timeline(plan, dir)
   const assets: Composition['assets'] = {}
   function add(path: string) {
     const ext = extname(path).toLowerCase()
@@ -86,12 +164,14 @@ export function compile(plan: Plan, dir: string): Composition {
     assets[id] = { hash, type: mime[ext], data: bytes.toString('base64') }
     return id
   }
-  const source = add(join(dir, 'capture.webm'))
+  const source = plan.env && dir ? add(join(dir, 'capture.webm')) : undefined
   const layers = scene.overlays.map((layer) => {
     const o = { ...theme, ...layer }
     const start = time(o.start),
       span = ms(o.duration)
     if (span <= 0 || start >= duration) throw Error('Empty overlay')
+    if (!source && start + span > duration + 0.001)
+      throw Error('Overlay extends past the composition duration')
     return {
       kind: o.kind,
       start,
@@ -110,6 +190,7 @@ export function compile(plan: Plan, dir: string): Composition {
       opacity: o.opacity ?? 1,
       fadeIn: ms(o.fadeIn ?? 0),
       fadeOut: ms(o.fadeOut ?? 0),
+      ...(o.animation ? { animation: keyframes(o.animation) } : {}),
     }
   })
   const layouts: Composition['layouts'] = scene.layouts
@@ -118,12 +199,45 @@ export function compile(plan: Plan, dir: string): Composition {
       duration: ms(l.duration),
       fadeIn: ms(l.fadeIn ?? 0),
       fadeOut: ms(l.fadeOut ?? 0),
-      background: l.background ?? '#000000',
+      background: l.background ?? (scene.mode === 'composition' ? scene.background : '#000000'),
       asset: l.asset ? add(plan.assets[l.asset]) : undefined,
       fit: l.fit ?? ('contain' as const),
       screen: l.screen,
+      ...('transition' in l && l.transition
+        ? {
+            transition: {
+              kind: l.transition.kind,
+              duration: ms(l.transition.duration),
+              easing: l.transition.easing ?? ('ease-in-out' as const),
+            },
+          }
+        : {}),
     }))
     .sort((a, b) => a.start - b.start)
+  const narration: NonNullable<Composition['narration']> = []
+  const captions = scene.captions.map((cue) => ({
+    start: time(cue.start),
+    duration: ms(cue.duration),
+    text: cue.text,
+  }))
+  const windows = scene.narration
+    .map((cue) => ({
+      start: time(cue.start),
+      duration: ms(cue.duration),
+      cue,
+    }))
+    .sort((a, b) => a.start - b.start)
+  validateTrack(windows, duration, 'Narration')
+  for (const { cue, start, duration: span } of windows) {
+    if ('asset' in cue) narration.push({ start, duration: span, asset: add(plan.assets[cue.asset]) })
+    else {
+      const generated = checkOnly ? undefined : generatedVoice(plan, cue)
+      const length = generated?.duration ?? span
+      captions.push({ start, duration: length, text: cue.text })
+      if (generated) narration.push({ start, duration: length, asset: add(generated.path) })
+    }
+  }
+  captions.sort((a, b) => a.start - b.start)
   const result: Composition = {
     version: 1,
     id: scene.id,
@@ -131,18 +245,22 @@ export function compile(plan: Plan, dir: string): Composition {
     height: 1080,
     fps: 30,
     duration,
-    source,
+    ...(source ? { source } : {}),
+    ...(scene.mode === 'composition' ? { background: scene.background } : {}),
     assets,
     layers,
+    ...(narration.length ? { narration } : {}),
+    ...(captions.length ? { captions } : {}),
     ...(layouts.length ? { layouts } : {}),
     events,
     clips,
-    provenance: { version, capture: assets[source].hash },
+    provenance: source ? { version, capture: assets[source].hash } : { version },
     chapters: scene.chapters
       .map((c) => ({ title: c.title, time: time(c.start) }))
       .sort((a, b) => a.time - b.time),
   }
   validateLayouts(result)
+  validateNarration(result)
   return result
 }
 export function extract(bytes: string): Composition {
@@ -157,18 +275,32 @@ export function extract(bytes: string): Composition {
   const parsed = archiveSchema.safeParse(JSON.parse(json))
   if (!parsed.success) throw Error('Invalid composition at ' + parsed.error.issues[0].path.join('.'))
   const c: Composition = parsed.data
-  if (c.assets[c.source]?.type !== 'video/webm' || c.provenance.capture !== c.assets[c.source].hash)
-    throw Error('Invalid capture')
-  let cursor = 0
-  for (const clip of c.clips) {
-    if (Math.abs(cursor - clip.time) > 0.001) throw Error('Discontinuous composition')
-    cursor += clip.duration
+  if (c.source) {
+    if (c.assets[c.source]?.type !== 'video/webm' || c.provenance.capture !== c.assets[c.source].hash)
+      throw Error('Invalid capture')
+    let cursor = 0
+    for (const clip of c.clips) {
+      if (Math.abs(cursor - clip.time) > 0.001) throw Error('Discontinuous composition')
+      cursor += clip.duration
+    }
+    if (Math.abs(cursor - c.duration) > 0.001) throw Error('Inconsistent duration')
+  } else if (!c.background || c.clips.length || c.events.length || c.provenance.capture) {
+    throw Error('Invalid composition-only archive background or capture metadata')
   }
-  if (Math.abs(cursor - c.duration) > 0.001) throw Error('Inconsistent duration')
   validateLayouts(c)
+  validateNarration(c)
   for (const layer of c.layers) {
     if (layer.start >= c.duration || (layer.font && c.assets[layer.font]?.type !== 'font/woff2'))
       throw Error('Invalid layer timing or font')
+    if (!c.source && layer.start + layer.duration > c.duration + 0.001)
+      throw Error('Overlay extends past the composition duration')
+    if (
+      layer.animation?.some(
+        (frame, i, frames) =>
+          frame.at > layer.duration || (i === 0 ? frame.at !== 0 : frame.at <= frames[i - 1].at),
+      )
+    )
+      throw Error('Invalid animation keyframe timing')
     if (layer.kind === 'image' || layer.kind === 'video') {
       if (!layer.asset || !c.assets[layer.asset]?.type.startsWith(layer.kind + '/'))
         throw Error('Invalid layer asset')
@@ -203,6 +335,7 @@ export function publish(c: Composition, dir: string, player: string, format: str
   }
   atomic(join(web, 'player.js'), player)
   atomic(join(web, 'manifest.json'), JSON.stringify(config))
+  if (c.captions?.length) atomic(join(web, 'captions.vtt'), webVtt(c.captions))
   atomic(
     join(web, 'index.html'),
     '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Demo</title><script src="player.js"></script><demogen-player controls src="manifest.json"></demogen-player>',

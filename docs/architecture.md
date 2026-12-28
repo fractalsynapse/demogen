@@ -2,7 +2,7 @@
 
 ## Three Cordis contexts
 
-The [host](../apps/cli/src/index.ts) assembles commands and providers in dependency order. The [runtime](../apps/capture-runtime/src/index.ts) chooses a headed capture assembly or a headless renderer. The [browser](../packages/player/src/index.ts) assembles timeline, opacity and [screen layout](../packages/player/src/layout.ts) services. Its custom elements own playback state. All three bundle the upstream Cordis release pinned in package.json. Provider contracts currently live beside their implementations. A provider with multiple implementations should expose its contract separately.
+The [host](../apps/cli/src/index.ts) assembles commands and providers in dependency order. The [runtime](../apps/capture-runtime/src/index.ts) chooses a headed capture assembly or a headless renderer. The [browser](../packages/player/src/index.ts) assembles timeline, opacity, motion and [screen layout](../packages/player/src/layout.ts) services. Its custom elements own playback state. All three bundle the upstream Cordis release pinned in package.json. Provider contracts currently live beside their implementations. A provider with multiple implementations should expose its contract separately.
 
 A provider declares its key and required services. Use a unique name. Use a function plugin for effects. For example, a new command group can use the following plugins in the host preset.
 
@@ -43,5 +43,17 @@ The input provider resolves visible elements, maps viewport rectangles onto the 
 The recorder establishes an origin from the first source buffer. Action starts and completions use milliseconds relative to that clock. Keep timing.json for source-frame analysis before videorate. A capture directory is immutable after promotion. The current pointer identifies the latest successful capture for a scene. The compiler compares an input fingerprint before reading it.
 
 A .demogen file is UTF-8 JSON conforming to composition.schema.json. Assets are keyed by SHA-256 plus extension, with MIME, digest and base64 bytes. Source refers to the complete desktop recording. Events use capture time. Clips map presentation time to source time and can freeze the source. Layers and chapters use presentation time. The compiler resolves timing anchors and trims before embedding the assets. Standalone scripts have a delimited JSON payload. The CLI parses and checks it without executing script contents. Only embed scripts from trusted builds.
+
+A composition-only archive carries its own duration and background and has no
+capture source, clips or capture digest. Its assets are ordinary presentation
+assets. The host builds and exports it without using the capture runtime.
+The same player evaluates keyframes and backdrop transitions at the requested
+presentation time for browser playback and video export.
+
+The host's voice registry exposes Piper as a replaceable provider. Generation
+fills a private WAV cache. The composition packages timed audio and caption
+cues alongside the visuals. The browser schedules audio against the playback
+clock. The runtime muxes the same cues into video and exports WebVTT. A silent
+render retains the captions and omits the audio stream.
 
 The player draws into a fixed canvas and scales it for display. The isolated renderer calls renderFrame for each output timestamp and pipes high-quality JPEG frames to FFmpeg under backpressure. FFprobe rejects incorrect geometry, frame rate, extra streams or duration. Rendering re-encodes pixels. Compare sampled frames and review playback at normal speed before release. The current renderer depends on browser seeking and memory scales with archive size.
