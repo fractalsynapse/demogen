@@ -11,7 +11,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "lint": "biome check apps packages scripts tests",
-    "verify": "pnpm lint && node scripts/check-boundaries.mjs && pnpm typecheck && pnpm test && pnpm build && node tests/install.mjs",
+    "verify": "pnpm lint && node scripts/check-boundaries.mjs && node tests/release.mjs && pnpm typecheck && pnpm test && pnpm build && node tests/install.mjs",
     "capture:test": "node tests/native.mjs",
     "desktop:test": "node tests/install.mjs --desktop && node tests/cancel.mjs"
   },

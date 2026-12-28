@@ -6,7 +6,15 @@ Demogen records repeatable browser demonstrations from YAML. A Cordis CLI direct
 
 ## Build and install
 
-Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. The CLI `@fractalsynapse/demogen` and image `ghcr.io/fractalsynapse/demogen` are unpublished release candidates. Build both locally from the same checkout.
+Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. For a published release, install `@fractalsynapse/demogen` and pull its matching `ghcr.io/fractalsynapse/demogen` image. The npm registration placeholder contains no CLI. Use the local build until both artifacts are available.
+
+```sh
+npm install --global @fractalsynapse/demogen@0.1.0
+demogen runtime install
+demogen --version
+```
+
+For development, build the CLI and image from the same checkout.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -19,6 +27,10 @@ npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fr
 export PATH="$HOME/.local/share/demogen/node_modules/.bin:$PATH"
 demogen runtime inspect
 ```
+
+## CI and releases
+
+[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.0`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
 
 ## Record a demo
 
