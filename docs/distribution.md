@@ -1,6 +1,6 @@
 # Candidate distribution
 
-FractalSynapse [confirmed ownership](decisions.md#candidate-handoff) of the CLI namespace `@fractalsynapse/demogen` and the runtime repository `ghcr.io/fractalsynapse/demogen`. Version 0.1.0 is a local candidate. No npm or image upload is part of local acceptance.
+FractalSynapse [confirmed ownership](decisions.md#candidate-handoff) of the CLI namespace `@fractalsynapse/demogen` and the runtime repository `ghcr.io/fractalsynapse/demogen`. Version 0.1.0 was staged for registration. The first tagged distribution targets 0.1.1. No npm or image upload is part of local acceptance.
 
 Use a frozen install and `pnpm verify`. Build the Dockerfile from the same revision. Capture the npm tarball hash and image ID. Inspect `npm pack --dry-run` in apps/cli. Only the executable, browser player, schemas, package metadata, license, notices and package readme belong in the tarball. Check actual installation outside the source tree. Before publication verify an immutable registry digest independently.
 
@@ -9,7 +9,7 @@ Use a frozen install and `pnpm verify`. Build the Dockerfile from the same revis
 Use a clean, trusted Linux checkout. Complete the [local build](../README.md#build-and-install) and run `pnpm verify` first. Use the exact tarball and image tested together. Choose an unused directory under a private parent outside the checkout.
 
 ```sh
-export DEMOGEN_TARBALL="$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.0.tgz"
+export DEMOGEN_TARBALL="$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.1.tgz"
 export DEMOGEN_IMAGE=demogen:dev
 node tests/runner.mjs
 node scripts/runner-candidate.mjs --save-image "$HOME/.local/share/demogen/runner"
