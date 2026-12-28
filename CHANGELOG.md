@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Update esbuild, Vitest and Zod to resolve development dependency audit findings (#1).
+
 ## [0.1.3]
 
 ### Fixed
