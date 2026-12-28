@@ -29,3 +29,7 @@ For [#1](https://github.com/fractalsynapse/demogen/issues/1), test feature branc
 ## Source checkout dependency layout
 
 Use pnpm with the committed lockfile and its hoisted dependency layout. This lets developers install the published CLI with npm from the source checkout for a smoke test. npm 11.21.3 crashed when it tried to deduplicate links in the previous pnpm layout. See the [npm resolver issue](https://github.com/npm/cli/issues/9459) and the [install instructions](../README.md#build-and-install).
+
+## Retry npm registry verification
+
+The 0.1.2 release published successfully, then reached its registry visibility deadline before public reads returned the version. Verify public integrity in a read-only job after publishing. Give the registry six minutes for ordinary propagation retries and keep the original tarball available for verification reruns.

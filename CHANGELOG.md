@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Allow more time for npm registry propagation and retry public verification independently of publishing (#1).
+
 ## [0.1.2]
 
 ### Fixed

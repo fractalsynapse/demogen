@@ -27,7 +27,7 @@ The numeric tag has three decimal components. Leading zeros, prefixes, suffixes 
 | Environment | `npm` |
 | Permission | Publish |
 
-Use the workflow filename alone. GitHub supplies its own token for GHCR. Only the final npm job receives an OIDC identity. No npm secret is required.
+Use the workflow filename alone. GitHub supplies its own token for GHCR. Only the npm publish job receives an OIDC identity. No npm secret is required.
 
 ## Publish a version
 
@@ -36,4 +36,6 @@ Use the workflow filename alone. GitHub supplies its own token for GHCR. Only th
 3. From a trusted checkout, fetch main and tags. Inspect the exact approved commit. The maintainer can then tag that commit, for example with `git tag -a 0.1.1 <approved-main-sha> -m "Demogen 0.1.1"` and `git push origin refs/tags/0.1.1`. Never move an existing release tag.
 4. Verify the Release job summary digest matches Production. Check `npm view @fractalsynapse/demogen@0.1.1 dist.integrity` and the provenance on npm. Test a fresh installed package and its default image outside the workspace.
 
-If the tag arrives early, wait for its Production image and retry the failed jobs for that same tag. A different existing release digest stops promotion. If npm fails, check the publisher, staging queue and public version first. Retry only the failed job when the version is free and the checked artifact is available. If publication succeeded but verification failed, compare the registry integrity to the submitted tarball before taking any further action. A published version cannot be replaced.
+If the tag arrives early, wait for its Production image and retry the failed jobs for that same tag. A different existing release digest stops promotion. If the publish job fails, check the publisher, staging queue and public version first. Retry publishing only when the version is free and the checked artifact is available. A published version cannot be replaced.
+
+The **Verify published npm package** job waits about six minutes for ordinary registry propagation. If that job fails after the publish job succeeds, rerun **Verify published npm package** by itself in GitHub Actions. It downloads the original verified tarball and checks the public version again. The release workflow requests 30-day retention for that artifact. If the artifact has expired, download the public tarball and compare its SHA-256 with the separately recorded release checksum.
