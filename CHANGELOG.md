@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.2]
+
 ### Fixed
 
 - Use pnpm's hoisted dependency layout so npm can install the released CLI from the source checkout (#1).
