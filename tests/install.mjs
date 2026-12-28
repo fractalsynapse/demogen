@@ -20,7 +20,7 @@ try {
   const run = (...args) =>
     execFileSync(join(cwd, 'node_modules/.bin/demogen'), args, { cwd, encoding: 'utf8' })
   assert.match(run('--help'), /scene capture/)
-  assert.equal(run('--version').trim(), '0.1.0')
+  assert.equal(run('--version').trim(), JSON.parse(readFileSync('apps/cli/package.json', 'utf8')).version)
   run('project', 'init')
   assert.deepEqual(JSON.parse(run('project', 'validate', '--json')), ['welcome'])
   assert.ok(existsSync(join(cwd, 'node_modules/@fractalsynapse/demogen/dist/scene.schema.json')))

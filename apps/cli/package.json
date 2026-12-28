@@ -15,5 +15,18 @@
   ],
   "engines": {
     "node": ">=22.22.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fractalsynapse/demogen.git",
+    "directory": "apps/cli"
+  },
+  "homepage": "https://github.com/fractalsynapse/demogen#readme",
+  "bugs": {
+    "url": "https://github.com/fractalsynapse/demogen/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

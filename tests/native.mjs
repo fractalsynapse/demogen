@@ -43,7 +43,7 @@ try {
     const stdout = execFileSync('docker', args, {
       encoding: 'utf8',
       input: JSON.stringify({
-        version: '0.1.0',
+        version: JSON.parse(readFileSync('apps/cli/package.json', 'utf8')).version,
         protocol: 1,
         files: ['brief.txt'],
         plan: { env: { url: 'file:///work/index.html' }, interaction: {}, scene: { steps } },

@@ -1,0 +1,86 @@
+name: Release
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demogen-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    if: github.repository == 'fractalsynapse/demogen' && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Require a matching release on main
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node scripts/release-version.mjs "$GITHUB_REF_NAME"
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm verify
+      - name: Verify the packed CLI against the production image
+        id: package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEMOGEN_IMAGE: ghcr.io/fractalsynapse/demogen:sha-${{ github.sha }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "$DEMOGEN_IMAGE"
+          tarball=$(cd apps/cli && npm pack --silent --pack-destination "$RUNNER_TEMP")
+          DEMOGEN_TARBALL="$RUNNER_TEMP/$tarball" node scripts/runner-candidate.mjs "$RUNNER_TEMP/verified"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/verified/cli.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-${{ github.sha }}
+          path: ${{ runner.temp }}/verified/cli.tgz
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - name: Promote the tested manifest to the numeric tag
+        run: bash scripts/publish-image.sh "$GITHUB_REF_NAME"
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+
+  npm:
+    needs: image
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-${{ github.sha }}
+          path: ${{ runner.temp }}/verified
+      - name: Verify the archive and publish through npm trusted publishing
+        env:
+          EXPECTED_SHA256: ${{ needs.image.outputs.sha256 }}
+        run: |
+          cd "$RUNNER_TEMP/verified"
+          printf '%s  cli.tgz\n' "$EXPECTED_SHA256" | sha256sum --check -
+          npm publish ./cli.tgz --registry=https://registry.npmjs.org/ --access public --provenance --ignore-scripts
+          published=$(npm view "@fractalsynapse/demogen@$GITHUB_REF_NAME" dist.integrity --prefer-online)
+          test "$published" = "sha512-$(openssl dgst -sha512 -binary cli.tgz | openssl base64 -A)"

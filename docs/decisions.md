@@ -21,3 +21,7 @@ Check rendered pixels as well as playback events. Linux WebKit in the pinned ima
 ## Screen layouts
 
 For [#1](https://github.com/fractalsynapse/demogen/issues/1), keep the desktop recording immutable. Timed layouts compose a solid, image or video background, an optional aspect-preserving screen frame, then the existing overlays. A hidden screen inserts a hold by default so a title or cutaway does not consume recorded actions. Framed screens run by default. Layouts use the same anchors and presentation clock as overlays. Reject overlapping layouts after retiming. With no layout, retain the original full-screen output and archive shape. Resolve all geometry and transitions in the shared player for both web and encoded exports.
+
+## GitHub Actions and npm registration
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), test feature branches, staging and integration PRs without registry write access. A push to main tests the runtime before publishing its commit image and updating latest. A bare major.minor.patch tag on main history promotes that same manifest, then publishes the matching public CLI through npm trusted publishing from release.yml. Keep id-token permission in the npm job alone. Staging the first 0.1.0 package on npm registers the name for trust configuration. Reject that pending upload before the first tag so the workflow can publish the verified archive.
