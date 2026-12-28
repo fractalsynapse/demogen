@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-## [0.1.0] — pending release
+## [0.1.1]
+
+First tagged distribution. Version 0.1.0 was reserved for npm registration.
 
 ### Added
 
