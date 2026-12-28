@@ -17,11 +17,11 @@ export async function inspect(pull = false) {
     'inspect',
     ref(),
     '--format',
-    '{{.Id}} {{index .Config.Labels "org.opencontainers.image.version"}}',
+    '{{.Id}} {{index .Config.Labels "org.opencontainers.image.version"}} {{index .Config.Labels "org.opencontainers.image.demogen.narration"}}',
   ])
-  const [id, tag] = stdout.trim().split(' ')
+  const [id, tag, narration] = stdout.trim().split(' ')
   if (tag !== version) throw Error('Expected Demogen runtime ' + version)
-  return { id, version }
+  return { id, version, narration: narration === '1' }
 }
 export async function execute(
   work: string,
@@ -29,7 +29,8 @@ export async function execute(
   network: string,
   signal: AbortSignal,
 ) {
-  const { id } = await inspect()
+  const { id, narration } = await inspect()
+  if (data.timelineAudio && !narration) throw Error('Use a Demogen runtime image with narration support')
   signal.throwIfAborted()
   const name = 'demogen-' + randomUUID()
   const child = spawn('docker', [

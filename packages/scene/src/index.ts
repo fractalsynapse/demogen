@@ -160,12 +160,20 @@ const pace = z.strictObject({
   hover: duration.optional(),
   seed: z.number().int().optional(),
 })
+const captionText = z.string().trim().min(1).max(4000)
+const cue = { start: time, duration: positiveDuration }
+const narrationCue = z.union([
+  z.strictObject({ ...cue, asset: file.regex(/\.(wav|mp3|m4a)$/i) }),
+  z.strictObject({ ...cue, voice: identifier, text: captionText, speech: captionText.optional() }),
+])
 const presentation = {
   version: v,
   id: identifier,
   title: file.optional(),
   theme: identifier.optional(),
   overlays: z.array(overlay).default([]),
+  narration: z.array(narrationCue).default([]),
+  captions: z.array(z.strictObject({ ...cue, text: captionText })).default([]),
   chapters: z.array(z.strictObject({ title: file, start: time })).default([]),
 }
 const captureScene = z.strictObject({
@@ -215,15 +223,25 @@ export const schemas = {
     authenticated: element,
   }),
   theme: z.strictObject({ version: v, ...styles }),
+  voice: z.strictObject({
+    version: v,
+    provider: identifier,
+    model: identifier,
+    speed: z.number().min(0.5).max(2).default(1),
+    speaker: z.number().int().nonnegative().optional(),
+  }),
   scene: z.discriminatedUnion('mode', [compositionScene, captureScene]),
 }
 export type Scene = z.output<typeof schemas.scene>
+export type VoiceProfile = z.output<typeof schemas.voice>
+export type SpeechCue = Extract<Scene['narration'][number], { voice: string }>
 export type CaptureScene = z.output<typeof captureScene>
 export type Environment = z.output<typeof schemas.environment>
 interface PlanBase {
   theme?: z.output<typeof schemas.theme>
   root: string
   assets: Record<string, string>
+  voices?: Record<string, VoiceProfile>
 }
 export interface CapturePlan extends PlanBase {
   scene: CaptureScene
@@ -244,7 +262,13 @@ export function checkAnchors(scene: Scene) {
     if (ids.has(id)) throw Error('Duplicate or reserved anchor ' + id)
     ids.add(id)
   }
-  const times = [...scene.overlays, ...scene.layouts, ...scene.chapters].map((cue) => cue.start)
+  const times = [
+    ...scene.overlays,
+    ...scene.layouts,
+    ...scene.chapters,
+    ...scene.narration,
+    ...scene.captions,
+  ].map((cue) => cue.start)
   if (scene.mode !== 'composition') {
     times.push(...scene.holds.map((hold) => hold.start))
     if (scene.trim) times.push(scene.trim.start, scene.trim.end)

@@ -83,6 +83,18 @@ export interface Layout extends Fade {
   screen: false | ScreenFrame
   transition?: Transition
 }
+export interface AudioCue {
+  start: number
+  duration: number
+  asset: string
+}
+
+export interface CaptionCue {
+  start: number
+  duration: number
+  text: string
+}
+
 export interface Composition {
   version: 1
   id: string
@@ -95,6 +107,8 @@ export interface Composition {
   assets: Record<string, Asset>
   layers: Layer[]
   layouts?: Layout[]
+  narration?: AudioCue[]
+  captions?: CaptionCue[]
   chapters: { title: string; time: number }[]
   clips: { time: number; start: number; duration: number; freeze: boolean }[]
   events: { id: string; action: string; start: number; end: number }[]
@@ -115,5 +129,37 @@ export function opacity(layer: Fade & { opacity?: number }, t: number) {
       layer.fadeIn ? offset / layer.fadeIn : 1,
       layer.fadeOut ? (layer.duration - offset) / layer.fadeOut : 1,
     )
+  )
+}
+
+export function webVtt(captions: CaptionCue[]) {
+  function stamp(time: number) {
+    const value = Math.round(time)
+    const pad = (part: number, length = 2) => String(part).padStart(length, '0')
+    return (
+      [Math.floor(value / 3600000), Math.floor(value / 60000) % 60, Math.floor(value / 1000) % 60]
+        .map((part) => pad(part))
+        .join(':') +
+      '.' +
+      pad(value % 1000, 3)
+    )
+  }
+  return (
+    'WEBVTT\n\n' +
+    captions
+      .map(
+        ({ start, duration, text }) =>
+          stamp(start) +
+          ' --> ' +
+          stamp(start + duration) +
+          '\n' +
+          text
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replace(/\r?\n\s*\n/g, '\n'),
+      )
+      .join('\n\n') +
+    '\n'
   )
 }

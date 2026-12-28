@@ -46,3 +46,17 @@ presentation clock in the Cordis player. The offline renderer uses this same
 player. Consecutive static composition backdrops can dissolve, wipe or slide
 over one another. Layer keyframes control the motion of diagrams, labels and
 other foreground content independently.
+
+## Narration and caption tracks
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), use the existing
+presentation clock for recorded narration, synthesized narration and timed
+captions. Voice generation runs explicitly on the host through a replaceable
+Cordis provider. Builds package the resulting audio so playback and video
+export work offline. The initial provider invokes the separately installed
+Piper executable and a locally provisioned voice model.
+
+Keep caption tracks selectable and preserve them in silent exports. The video
+renderer encodes the picture once per render and muxes the selected tracks.
+A silent render omits the audio stream. Web playback uses the same cue
+positions and supports independent caption and narration controls.

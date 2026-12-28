@@ -69,6 +69,10 @@ export const archiveSchema = z.strictObject({
       }),
     )
     .optional(),
+  narration: z.array(z.strictObject({ start: ms, duration: positive, asset })).optional(),
+  captions: z
+    .array(z.strictObject({ start: ms, duration: positive, text: z.string().trim().min(1) }))
+    .optional(),
   chapters: z.array(z.strictObject({ title: z.string(), time: ms })),
   events: z.array(z.strictObject({ id: identifier, action: z.string(), start: ms, end: ms })),
   clips: z.array(z.strictObject({ time: ms, start: ms, duration: positive, freeze: z.boolean() })),

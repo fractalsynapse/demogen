@@ -4,6 +4,8 @@
 
 ### Added
 
+- Add local Piper voice generation, imported narration, timeline captions and narrated or silent video export (#1).
+
 - Build and export composition-only scenes directly from a timed canvas, assets and chapters (#1).
 - Animate overlays with eased position, scale, rotation, opacity and reveal keyframes. Add dissolves, wipes and slides between adjacent composition backdrops (#1).
 

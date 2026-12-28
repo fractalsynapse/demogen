@@ -6,6 +6,7 @@
   "exports": "./src/index.ts",
   "dependencies": {
     "@demogen/core": "workspace:*",
-    "@demogen/scene": "workspace:*"
+    "@demogen/scene": "workspace:*",
+    "@demogen/narration": "workspace:*"
   }
 }

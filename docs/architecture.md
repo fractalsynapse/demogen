@@ -50,4 +50,10 @@ assets. The host builds and exports it without using the capture runtime.
 The same player evaluates keyframes and backdrop transitions at the requested
 presentation time for browser playback and video export.
 
+The host's voice registry exposes Piper as a replaceable provider. Generation
+fills a private WAV cache. The composition packages timed audio and caption
+cues alongside the visuals. The browser schedules audio against the playback
+clock. The runtime muxes the same cues into video and exports WebVTT. A silent
+render retains the captions and omits the audio stream.
+
 The player draws into a fixed canvas and scales it for display. The isolated renderer calls renderFrame for each output timestamp and pipes high-quality JPEG frames to FFmpeg under backpressure. FFprobe rejects incorrect geometry, frame rate, extra streams or duration. Rendering re-encodes pixels. Compare sampled frames and review playback at normal speed before release. The current renderer depends on browser seeking and memory scales with archive size.

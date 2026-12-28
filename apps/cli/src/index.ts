@@ -5,11 +5,13 @@ import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { type Args, commands, group } from '@demogen/commands'
 import { atomic, composition } from '@demogen/composition'
-import { assemble, type Component, type Composition, version } from '@demogen/core'
+import { assemble, type Component, type Composition, version, webVtt } from '@demogen/core'
 import { environment } from '@demogen/environment-compose'
+import { narration, voices } from '@demogen/narration'
 import { projectPlugin } from '@demogen/project'
 import { runtime } from '@demogen/runtime-docker'
 import { scenePlugin } from '@demogen/scene'
+import { piperPlugin } from '@demogen/voice-piper'
 
 const player = () => readFileSync(new URL('./player.js', import.meta.url), 'utf8')
 const controller = new AbortController()
@@ -23,7 +25,27 @@ const preset: Component[] = [
   projectPlugin,
   runtime,
   environment,
+  voices,
+  piperPlugin,
+  narration,
   composition,
+  group('narration', ['project', 'narration'], (ctx) => {
+    const p: typeof import('@demogen/project') = ctx.get('project')
+    return {
+      generate: async (a) => {
+        const root = p.discover(start(a))
+        const ids = a.options.all ? p.list(root) : a.name ? [a.name] : []
+        if (!ids.length) throw Error('Specify a scene or --all')
+        const plans = ids.map((id) => p.load(root, id, a.options.environment as string | undefined))
+        const results = []
+        for (const plan of plans) {
+          const clips = await ctx.get('narration').generate(plan, signal, a.options.force === true)
+          results.push({ id: plan.scene.id, clips })
+        }
+        return results
+      },
+    }
+  }),
   group('project', ['project', 'captureRuntime', 'composition'], (ctx) => {
     const p: typeof import('@demogen/project') = ctx.get('project')
     return {
@@ -33,10 +55,11 @@ const preset: Component[] = [
         p.read(root, 'project')
         for (const name of p.list(root, 'environments')) p.read(root, 'environment', name)
         for (const name of p.list(root, 'users')) p.read(root, 'user', name)
+        for (const name of p.list(root, 'voices')) p.read(root, 'voice', name)
         for (const name of p.list(root, 'themes')) p.read(root, 'theme', name)
         return p.list(root).map((id) => {
           const plan = p.load(root, id)
-          if (!plan.env) ctx.get('composition').compile(plan)
+          if (!plan.env) ctx.get('composition').compile(plan, undefined, true)
           return id
         })
       },
@@ -73,17 +96,23 @@ function workflow(namespace: string) {
     const p: typeof import('@demogen/project') = ctx.get('project')
     const engine: typeof import('@demogen/composition') = ctx.get('composition')
     const docker: typeof import('@demogen/runtime-docker') = ctx.get('captureRuntime')
-    async function deliver(c: Composition, out: string, format: string) {
+    async function deliver(c: Composition, out: string, format: string, silent = false) {
       if (['standalone', 'web'].includes(format)) return engine.publish(c, out, player(), format)
       if (!['mp4', 'webm'].includes(format)) throw Error('Expected mp4, webm, standalone or web')
       mkdirSync(out, { recursive: true })
       const work = mkdtempSync(join(out, '.render-'))
-      const path = join(out, c.id + '.' + format)
+      const path = join(out, c.id + (silent ? '-silent' : '') + '.' + format)
       try {
         writeFileSync(join(work, 'archive.json'), JSON.stringify(c))
         writeFileSync(join(work, 'player.js'), player())
-        await docker.execute(work, { format, render: true }, 'none', signal)
+        await docker.execute(
+          work,
+          { format, render: true, silent, timelineAudio: !!(c.narration?.length || c.captions?.length) },
+          'none',
+          signal,
+        )
         renameSync(join(work, 'movie.' + format), path)
+        if (c.captions?.length) atomic(path.slice(0, -format.length) + 'vtt', webVtt(c.captions))
         return path
       } finally {
         rmSync(work, { recursive: true, force: true })
@@ -94,7 +123,12 @@ function workflow(namespace: string) {
       if (a.options.format && !['mp4', 'webm'].includes(String(a.options.format)))
         throw Error('Expected mp4 or webm')
       const c = engine.extract(readFileSync(a.name, 'utf8'))
-      return deliver(c, base(a) ?? dirname(resolve(a.name)), String(a.options.format ?? 'mp4'))
+      return deliver(
+        c,
+        base(a) ?? dirname(resolve(a.name)),
+        String(a.options.format ?? 'mp4'),
+        a.options.silent === true,
+      )
     }
     const processScene = (verb: string) => async (a: Args) => {
       const root = p.discover(start(a))
@@ -114,7 +148,12 @@ function workflow(namespace: string) {
           results.push(
             plan.env
               ? { id, fingerprint: plan.fingerprint, steps: plan.scene.steps.length }
-              : { id, mode: 'composition', duration: engine.compile(plan).duration, steps: 0 },
+              : {
+                  id,
+                  mode: 'composition',
+                  duration: engine.compile(plan, undefined, true).duration,
+                  steps: 0,
+                },
           )
           continue
         }
@@ -137,7 +176,14 @@ function workflow(namespace: string) {
         if (plan.env && !existsSync(pointer)) throw Error('Run scene capture ' + id + ' first')
         const c = engine.compile(plan, plan.env ? readFileSync(pointer, 'utf8') : undefined)
         if (verb === 'inspect') {
-          results.push({ id, duration: c.duration, chapters: c.chapters, events: c.events })
+          results.push({
+            id,
+            duration: c.duration,
+            chapters: c.chapters,
+            events: c.events,
+            ...(c.narration ? { narration: c.narration } : {}),
+            ...(c.captions ? { captions: c.captions } : {}),
+          })
           continue
         }
         if (verb === 'preview') {
@@ -167,7 +213,7 @@ function workflow(namespace: string) {
           namespace === 'export' ? verb : (a.options.format ?? (namespace === 'scene' ? 'standalone' : null))
         if (format)
           for (const f of format === 'all' ? ['standalone', 'web', 'mp4', 'webm'] : [String(format)])
-            results.push(await deliver(c, dir, f))
+            results.push(await deliver(c, dir, f, a.options.silent === true))
       }
       return results
     }
@@ -196,6 +242,8 @@ async function main() {
       format: { type: 'string' },
       json: { type: 'boolean' },
       all: { type: 'boolean' },
+      silent: { type: 'boolean' },
+      force: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
     },
@@ -215,7 +263,7 @@ async function main() {
             .list()
             .map((k: string) => '  demogen ' + k)
             .join('\n') +
-          '\n\n--project <dir>  --environment <id>  --output <dir>  --all  --json  --format standalone|web|mp4|webm|all'
+          '\n\n--project <dir>  --environment <id>  --output <dir>  --all  --json  --format standalone|web|mp4|webm|all  --silent (video)  --force (narration)'
         : await api.execute(ns + ' ' + verb, { name, options: values })
     console.log(
       values.json

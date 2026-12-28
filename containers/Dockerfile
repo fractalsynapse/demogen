@@ -11,4 +11,5 @@ WORKDIR /app
 COPY apps/capture-runtime/dist/ ./
 COPY containers/*.py containers/*.sh ./
 LABEL org.opencontainers.image.version=0.1.4
+LABEL org.opencontainers.image.demogen.narration=1
 ENTRYPOINT ["/bin/bash","/app/start.sh"]

@@ -145,3 +145,39 @@ it('compiles a standalone clock and validates transitions without reading a capt
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('compiles imported audio and soft captions on the retimed clock', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demogen-narration-archive-'))
+  try {
+    const root = init(dir)
+    const path = join(root, 'scenes/welcome.yaml')
+    writeFileSync(join(root, 'assets/voice.mp3'), 'fixture audio bytes')
+    writeFileSync(
+      path,
+      readFileSync(path, 'utf8') +
+        '\nholds: [{start: 500ms, duration: 1s}]\nnarration: [{start: "step-1 + 700ms", duration: 2s, asset: assets/voice.mp3}]\ncaptions: [{start: "step-1 + 700ms", duration: 1s, text: An explanation}]\n',
+    )
+    const plan = load(root, 'welcome')
+    if (!plan.env) throw Error('Expected a capture plan')
+    writeFileSync(
+      join(dir, 'result.json'),
+      JSON.stringify({
+        version,
+        fingerprint: plan.fingerprint,
+        duration: 3000,
+        events: [{ id: 'step-1', action: 'navigate', start: 0, end: 100 }],
+      }),
+    )
+    writeFileSync(join(dir, 'capture.webm'), 'fixture video bytes')
+    const c = compile(plan, dir)
+    expect(c.narration).toMatchObject([{ start: 1700, duration: 2000 }])
+    expect(c.captions).toEqual([{ start: 1700, duration: 1000, text: 'An explanation' }])
+    expect(extract(JSON.stringify(c))).toEqual(c)
+    const web = publish(c, dir, '', 'web')
+    expect(readFileSync(join(web, 'captions.vtt'), 'utf8')).toContain('00:00:01.700 --> 00:00:02.700')
+    plan.scene.captions.push({ start: 800, duration: 500, text: 'An overlap' })
+    expect(() => compile(plan, dir)).toThrow(/Caption cues overlap/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

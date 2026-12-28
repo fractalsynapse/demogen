@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
-import { type Composition, type Keyframe, service, version } from '@demogen/core'
+import { type Composition, type Keyframe, service, version, webVtt } from '@demogen/core'
+import { generatedVoice } from '@demogen/narration'
 import { ms, type Plan } from '@demogen/scene'
 import { archiveSchema } from './schema'
 
@@ -14,6 +15,9 @@ const mime: Record<string, string> = {
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
 }
 const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 const marker = '/*DEMOGEN_DATA_V1*/'
@@ -50,6 +54,23 @@ function validateLayouts(c: Composition) {
     }
   }
 }
+function validateTrack(cues: { start: number; duration: number }[], duration: number, name: string) {
+  let end = 0
+  for (const cue of cues) {
+    if (cue.start < end - 0.001) throw Error(name + ' cues overlap at ' + cue.start + 'ms')
+    end = cue.start + cue.duration
+    if (end > duration + 0.001) throw Error(name + ' cue extends past the presentation')
+  }
+}
+
+function validateNarration(c: Composition) {
+  validateTrack(c.narration ?? [], c.duration, 'Narration')
+  validateTrack(c.captions ?? [], c.duration, 'Caption')
+  for (const cue of c.narration ?? []) {
+    if (!c.assets[cue.asset]?.type.startsWith('audio/')) throw Error('Invalid narration audio asset')
+  }
+}
+
 function clock(total: number, events: Composition['events']) {
   const anchors = new Map(events.map((e) => [e.id, e.start]))
   anchors.set('start', 0)
@@ -130,7 +151,7 @@ function keyframes(frames: NonNullable<Plan['scene']['overlays'][number]['animat
   return result
 }
 
-export function compile(plan: Plan, dir?: string): Composition {
+export function compile(plan: Plan, dir?: string, checkOnly = false): Composition {
   const { scene, theme } = plan
   const { clips, duration, events, time } = timeline(plan, dir)
   const assets: Composition['assets'] = {}
@@ -193,6 +214,30 @@ export function compile(plan: Plan, dir?: string): Composition {
         : {}),
     }))
     .sort((a, b) => a.start - b.start)
+  const narration: NonNullable<Composition['narration']> = []
+  const captions = scene.captions.map((cue) => ({
+    start: time(cue.start),
+    duration: ms(cue.duration),
+    text: cue.text,
+  }))
+  const windows = scene.narration
+    .map((cue) => ({
+      start: time(cue.start),
+      duration: ms(cue.duration),
+      cue,
+    }))
+    .sort((a, b) => a.start - b.start)
+  validateTrack(windows, duration, 'Narration')
+  for (const { cue, start, duration: span } of windows) {
+    if ('asset' in cue) narration.push({ start, duration: span, asset: add(plan.assets[cue.asset]) })
+    else {
+      const generated = checkOnly ? undefined : generatedVoice(plan, cue)
+      const length = generated?.duration ?? span
+      captions.push({ start, duration: length, text: cue.text })
+      if (generated) narration.push({ start, duration: length, asset: add(generated.path) })
+    }
+  }
+  captions.sort((a, b) => a.start - b.start)
   const result: Composition = {
     version: 1,
     id: scene.id,
@@ -204,6 +249,8 @@ export function compile(plan: Plan, dir?: string): Composition {
     ...(scene.mode === 'composition' ? { background: scene.background } : {}),
     assets,
     layers,
+    ...(narration.length ? { narration } : {}),
+    ...(captions.length ? { captions } : {}),
     ...(layouts.length ? { layouts } : {}),
     events,
     clips,
@@ -213,6 +260,7 @@ export function compile(plan: Plan, dir?: string): Composition {
       .sort((a, b) => a.time - b.time),
   }
   validateLayouts(result)
+  validateNarration(result)
   return result
 }
 export function extract(bytes: string): Composition {
@@ -240,6 +288,7 @@ export function extract(bytes: string): Composition {
     throw Error('Invalid composition-only archive background or capture metadata')
   }
   validateLayouts(c)
+  validateNarration(c)
   for (const layer of c.layers) {
     if (layer.start >= c.duration || (layer.font && c.assets[layer.font]?.type !== 'font/woff2'))
       throw Error('Invalid layer timing or font')
@@ -286,6 +335,7 @@ export function publish(c: Composition, dir: string, player: string, format: str
   }
   atomic(join(web, 'player.js'), player)
   atomic(join(web, 'manifest.json'), JSON.stringify(config))
+  if (c.captions?.length) atomic(join(web, 'captions.vtt'), webVtt(c.captions))
   atomic(
     join(web, 'index.html'),
     '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Demo</title><script src="player.js"></script><demogen-player controls src="manifest.json"></demogen-player>',

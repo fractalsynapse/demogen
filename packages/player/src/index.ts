@@ -2,9 +2,11 @@ import { assemble, type Composition, opacity, service, sourceTime } from '@demog
 
 import { layoutPlugin } from './layout'
 import { motionPlugin } from './motion'
+import { narrationPlayer } from './narration'
 
 const ready = assemble([
   motionPlugin,
+  narrationPlayer,
   layoutPlugin,
   service('timeline', [], () => ({ sourceTime })),
   service('opacity', [], () => opacity),
@@ -34,6 +36,12 @@ function until(video: HTMLVideoElement, name: string) {
 }
 class Demo extends HTMLElement {
   private canvas = document.createElement('canvas')
+  private subtitle = document.createElement('div')
+  private captionsButton = document.createElement('button')
+  private muteButton = document.createElement('button')
+  private narrator?: ReturnType<typeof import('./narration').createNarrationTrack>
+  private captionsEnabled = false
+  private muted = false
   private video = new Map<string, Media>()
   private urls: string[] = []
   private fonts: FontFace[] = []
@@ -53,6 +61,25 @@ class Demo extends HTMLElement {
   get currentTime() {
     return this.elapsed
   }
+  private updateCaptions(time: number) {
+    const cue =
+      this.captionsEnabled &&
+      this.c?.captions?.find((cue) => time >= cue.start && time < cue.start + cue.duration)
+    const text = cue ? cue.text : ''
+    if (this.subtitle.textContent !== text) this.subtitle.textContent = text
+    this.subtitle.hidden = !text
+  }
+  setCaptions(enabled: boolean) {
+    this.captionsEnabled = enabled
+    this.captionsButton.setAttribute('aria-pressed', String(enabled))
+    this.updateCaptions(this.elapsed)
+  }
+  setMuted(muted: boolean) {
+    this.muted = muted
+    this.muteButton.textContent = muted ? 'Unmute' : 'Mute'
+    this.narrator?.stop()
+    if (this.playing && !muted) this.narrator?.play(this.c.narration ?? [], this.elapsed, this.rate)
+  }
   get duration() {
     return this.c?.duration ?? 0
   }
@@ -61,7 +88,7 @@ class Demo extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' })
     const style = document.createElement('style')
     style.textContent =
-      ':host{position:relative;display:block;background:#111b29;color:white;font:15px system-ui}video{position:absolute;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none}canvas{display:block;width:100%}nav{display:flex;gap:1em;padding:.7em;align-items:center}input{flex:1;min-width:30px;accent-color:#63dfc1}button,select{font:inherit;background:#263d55;border:0;border-radius:5px;padding:.4em .8em;color:white}select{max-width:42%}:host(:not([controls])) nav{display:none}[hidden]{display:none}'
+      ':host{position:relative;display:block;background:#111b29;color:white;font:15px system-ui}video{position:absolute;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none}canvas{display:block;width:100%}nav{display:flex;gap:1em;padding:.7em;align-items:center}input{flex:1;min-width:30px;accent-color:#63dfc1}button,select{font:inherit;background:#263d55;border:0;border-radius:5px;padding:.4em .8em;color:white}select{max-width:42%}.stage{position:relative}.subtitle{position:absolute;left:10%;right:10%;bottom:12%;margin:auto;width:fit-content;max-width:80%;padding:.25em .5em;border-radius:.2em;background:#121827ee;text-align:center;font:600 clamp(12px,2.6cqw,36px)/1.23 system-ui;white-space:pre-line;pointer-events:none}:host{container-type:inline-size}button[aria-pressed=true]{background:#295956}:host(:not([controls])) nav{display:none}[hidden]{display:none}'
     const bar = document.createElement('nav')
     this.button.textContent = 'Play'
     this.button.onclick = () => (this.playing ? this.pause() : this.play())
@@ -72,8 +99,18 @@ class Demo extends HTMLElement {
     this.scrub.oninput = () => void this.seek(Number(this.scrub.value))
     this.chapters.setAttribute('aria-label', 'Chapter')
     this.chapters.onchange = () => void this.goToChapter(this.chapters.value)
-    bar.append(this.button, this.scrub, this.chapters)
-    root.append(style, this.canvas, bar)
+    this.captionsButton.textContent = 'CC'
+    this.captionsButton.setAttribute('aria-label', 'Captions')
+    this.captionsButton.onclick = () => this.setCaptions(!this.captionsEnabled)
+    this.muteButton.onclick = () => this.setMuted(!this.muted)
+    this.captionsButton.hidden = this.muteButton.hidden = true
+    this.subtitle.className = 'subtitle'
+    this.subtitle.hidden = true
+    const stage = document.createElement('div')
+    stage.className = 'stage'
+    stage.append(this.canvas, this.subtitle)
+    bar.append(this.button, this.scrub, this.chapters, this.captionsButton, this.muteButton)
+    root.append(style, stage, bar)
   }
   private connect = () => {
     const src = this.getAttribute('src')
@@ -85,6 +122,8 @@ class Demo extends HTMLElement {
     this.dispatchEvent(new CustomEvent('error', { detail: e }))
   }
   connectedCallback() {
+    this.setCaptions(this.hasAttribute('captions'))
+    this.setMuted(this.hasAttribute('muted'))
     registry.addEventListener(this.scene, this.connect)
     this.connect()
   }
@@ -95,6 +134,8 @@ class Demo extends HTMLElement {
   private clear() {
     this.generation++
     this.pause()
+    this.narrator?.clear()
+    this.narrator = undefined
     for (const url of this.urls) URL.revokeObjectURL(url)
     this.urls = []
     for (const face of this.fonts) document.fonts.delete(face)
@@ -112,6 +153,14 @@ class Demo extends HTMLElement {
     if (c.version !== 1) throw Error('Unsupported demo version')
     if (generation !== this.generation) return
     this.c = c
+    this.captionsButton.hidden = !c.captions?.length
+    this.muteButton.hidden = !c.narration?.length
+    if (c.narration?.length) {
+      const plugins = await ready
+      if (generation !== this.generation) return
+      this.narrator = plugins.get('narrationPlayer').create()
+    }
+    const narrator = this.narrator
     this.elapsed = 0
     this.canvas.width = c.width
     this.canvas.height = c.height
@@ -147,7 +196,9 @@ class Demo extends HTMLElement {
             this.urls.push(url)
           }
         }
-        if (a.type.startsWith('font/')) {
+        if (a.type.startsWith('audio/')) {
+          await narrator?.decode(id, url)
+        } else if (a.type.startsWith('font/')) {
           const face = await new FontFace('demo' + a.hash, 'url("' + url + '")').load()
           if (this.generation === generation) {
             document.fonts.add(face)
@@ -221,6 +272,7 @@ class Demo extends HTMLElement {
   }
   pause() {
     cancelAnimationFrame(this.frame)
+    this.narrator?.stop()
     for (const v of this.video.values()) if (v instanceof HTMLVideoElement) v.pause()
     this.button.textContent = 'Play'
     if (this.playing) {
@@ -233,6 +285,7 @@ class Demo extends HTMLElement {
     if (this.elapsed >= this.duration) this.elapsed = 0
     this.playing = true
     this.tick = performance.now()
+    if (!this.muted) this.narrator?.play(this.c.narration ?? [], this.elapsed, this.rate)
     this.button.textContent = 'Pause'
     this.dispatchEvent(new Event('play'))
     this.frame = requestAnimationFrame(this.next)
@@ -257,6 +310,7 @@ class Demo extends HTMLElement {
   setPlaybackRate(rate: number) {
     if (!(rate > 0 && rate <= 4)) throw Error('Invalid playback speed')
     this.rate = rate
+    if (this.playing && !this.muted) this.narrator?.play(this.c.narration ?? [], this.elapsed, rate)
   }
   async seek(t: number) {
     const resume = this.playing
@@ -333,6 +387,7 @@ class Demo extends HTMLElement {
       g.restore()
     })
     this.elapsed = t
+    this.updateCaptions(visualTime)
     this.scrub.value = String(t)
     this.dispatchEvent(new Event('timeupdate'))
   }

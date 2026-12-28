@@ -25,7 +25,7 @@ export function discover(start: string) {
 export function init(start: string) {
   const root = resolve(start, '.demogen')
   mkdirSync(root)
-  for (const dir of ['scenes', 'users', 'themes', 'environments', 'assets', 'fixtures'])
+  for (const dir of ['scenes', 'users', 'themes', 'environments', 'assets', 'fixtures', 'voices'])
     mkdirSync(join(root, dir))
   for (const [path, data] of Object.entries({
     '.gitignore': 'output/\n.cache/\n',
@@ -102,7 +102,19 @@ export function load(root: string, name: string, environment?: string): Plan {
     if (layer.font) asset(layer.font)
   }
   if (theme?.font) asset(theme.font)
-  if (scene.mode === 'composition') return { scene, theme, assets, root }
+  const voices = Object.fromEntries(
+    [
+      ...new Set(
+        scene.narration.flatMap((cue) => {
+          if ('voice' in cue) return [cue.voice]
+          asset(cue.asset)
+          return []
+        }),
+      ),
+    ].map((id) => [id, read(root, 'voice', id)]),
+  )
+  const speech = Object.keys(voices).length ? { voices } : {}
+  if (scene.mode === 'composition') return { scene, theme, assets, root, ...speech }
   const envName = environment ?? scene.environment ?? project.environment
   if (!envName) throw Error('Capture scene ' + name + ' requires an environment')
   const env = read(root, 'environment', envName)
@@ -125,6 +137,7 @@ export function load(root: string, name: string, environment?: string): Plan {
     interaction,
     assets,
     root,
+    ...speech,
     fingerprint: hash(JSON.stringify([scene.steps, interaction, env, user, files])),
   }
 }

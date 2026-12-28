@@ -88,6 +88,20 @@ Scene compilation and web exports run on the host. MP4 and WebM encoding use
 the matching renderer image. See [composition-only scenes and motion](docs/composition-scenes.md)
 for a complete example with SVG assets, keyframes and backdrop transitions.
 
+## Add narration and selectable captions
+
+Use a recorded voiceover or generate speech from cue text with the local
+Piper provider. Narration, captions, browser clips and overlays share the
+scene timeline. Export a narrated video and a silent edition with captions.
+
+    demogen narration generate explainer
+    demogen scene build explainer --format standalone
+    demogen video render .demogen/output/explainer/explainer.demogen --format mp4
+    demogen video render .demogen/output/explainer/explainer.demogen --format mp4 --silent
+
+See the [narration guide](docs/narration.md) for voice profiles, recorded
+audio, caption tracks and provider plugins.
+
 ## Frame a workflow or add a title page
 
 Use a timed layout to keep the desktop running beside a caption. The frame preserves the browser's aspect ratio. This example fits the welcome recording.
