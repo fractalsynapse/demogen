@@ -10,6 +10,7 @@ it('retimes, packages and extracts data without evaluating the supplied script',
   const dir = mkdtempSync(join(tmpdir(), 'demogen-archive-'))
   try {
     const p = load(init(dir), 'welcome')
+    if (!p.env) throw Error('Expected a capture plan')
     p.scene.holds = [{ start: 500, duration: 700 }]
     p.scene.chapters = [{ title: 'Review', start: 'step-1 + 800ms' }]
     writeFileSync(
@@ -31,6 +32,7 @@ it('retimes, packages and extracts data without evaluating the supplied script',
     const broken = structuredClone(c)
     broken.layers[0].kind = 'image'
     expect(() => extract(JSON.stringify(broken))).toThrow(/layer asset/)
+    if (!c.source) throw Error('Expected a capture asset')
     c.assets[c.source].data = 'bad'
     expect(() => extract(JSON.stringify(c))).toThrow(/integrity/)
     p.fingerprint = 'changed'
@@ -45,6 +47,7 @@ it('inserts pages, frames live actions and retimes chapters without changing the
   try {
     const root = init(dir)
     const original = load(root, 'welcome')
+    if (!original.env) throw Error('Expected a capture plan')
     const path = join(root, 'scenes/welcome.yaml')
     const yaml = readFileSync(path, 'utf8')
     writeFileSync(join(root, 'assets/title.svg'), '<svg/>')
@@ -60,6 +63,7 @@ chapters: [{start: 1s, title: Live}]
 `,
     )
     const plan = load(root, 'welcome')
+    if (!plan.env) throw Error('Expected a capture plan')
     expect(plan.fingerprint).toBe(original.fingerprint)
     writeFileSync(
       join(dir, 'result.json'),
@@ -77,6 +81,102 @@ chapters: [{start: 1s, title: Live}]
     expect(() => extract(JSON.stringify(broken))).toThrow(/layout asset/)
     plan.scene.layouts[2].start = 800
     expect(() => compile(plan, dir)).toThrow(/overlap/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('compiles a standalone clock and validates transitions without reading a capture', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demogen-composition-'))
+  try {
+    const root = init(dir)
+    writeFileSync(join(root, 'project.yaml'), 'version: 1\nname: Composition')
+    const path = join(root, 'scenes/art.yaml')
+    const config = {
+      version: 1,
+      id: 'art',
+      mode: 'composition',
+      duration: '4s',
+      background: '#234567',
+      layouts: [
+        { start: 'start', duration: '2s' },
+        { start: '2s', duration: '2s', transition: { kind: 'dissolve', duration: '400ms' } },
+      ],
+      overlays: [
+        {
+          kind: 'text',
+          text: 'Hello',
+          start: 'end - 2s',
+          duration: '2s',
+          animation: [
+            { at: '500ms', x: 20 },
+            { at: '1s', opacity: 0.5, easing: 'ease-out' },
+          ],
+        },
+      ],
+    }
+    writeFileSync(path, JSON.stringify(config))
+    const composition = compile(load(root, 'art'))
+    expect(composition).toMatchObject({
+      duration: 4000,
+      background: '#234567',
+      assets: {},
+      clips: [],
+      events: [],
+    })
+    expect(composition).not.toHaveProperty('source')
+    expect(composition.provenance).not.toHaveProperty('capture')
+    expect(composition.layers[0].animation?.map(({ at, x, opacity }) => [at, x, opacity])).toEqual([
+      [0, 0, 1],
+      [500, 20, 1],
+      [1000, 20, 0.5],
+    ])
+    expect(extract(JSON.stringify(composition))).toEqual(composition)
+
+    const broken = structuredClone(composition)
+    broken.clips.push({ start: 0, duration: 4000, time: 0, freeze: false })
+    expect(() => extract(JSON.stringify(broken))).toThrow(/capture metadata/)
+    config.layouts[0].duration = '1s'
+    writeFileSync(path, JSON.stringify(config))
+    expect(() => compile(load(root, 'art'))).toThrow(/adjacent static/)
+    writeFileSync(path, JSON.stringify({ ...config, steps: [{ hold: 4000 }] }))
+    expect(() => load(root, 'art')).toThrow(/steps/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('compiles imported audio and soft captions on the retimed clock', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demogen-narration-archive-'))
+  try {
+    const root = init(dir)
+    const path = join(root, 'scenes/welcome.yaml')
+    writeFileSync(join(root, 'assets/voice.mp3'), 'fixture audio bytes')
+    writeFileSync(
+      path,
+      readFileSync(path, 'utf8') +
+        '\nholds: [{start: 500ms, duration: 1s}]\nnarration: [{start: "step-1 + 700ms", duration: 2s, asset: assets/voice.mp3}]\ncaptions: [{start: "step-1 + 700ms", duration: 1s, text: An explanation}]\n',
+    )
+    const plan = load(root, 'welcome')
+    if (!plan.env) throw Error('Expected a capture plan')
+    writeFileSync(
+      join(dir, 'result.json'),
+      JSON.stringify({
+        version,
+        fingerprint: plan.fingerprint,
+        duration: 3000,
+        events: [{ id: 'step-1', action: 'navigate', start: 0, end: 100 }],
+      }),
+    )
+    writeFileSync(join(dir, 'capture.webm'), 'fixture video bytes')
+    const c = compile(plan, dir)
+    expect(c.narration).toMatchObject([{ start: 1700, duration: 2000 }])
+    expect(c.captions).toEqual([{ start: 1700, duration: 1000, text: 'An explanation' }])
+    expect(extract(JSON.stringify(c))).toEqual(c)
+    const web = publish(c, dir, '', 'web')
+    expect(readFileSync(join(web, 'captions.vtt'), 'utf8')).toContain('00:00:01.700 --> 00:00:02.700')
+    plan.scene.captions.push({ start: 800, duration: 500, text: 'An overlap' })
+    expect(() => compile(plan, dir)).toThrow(/Caption cues overlap/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -33,3 +33,30 @@ Use pnpm with the committed lockfile and its hoisted dependency layout. This let
 ## Retry npm registry verification
 
 The 0.1.2 release published successfully, then reached its registry visibility deadline before public reads returned the version. Verify public integrity in a read-only job after publishing. Give the registry six minutes for ordinary propagation retries and keep the original tarball available for verification reruns.
+
+## Composition-only scenes and motion
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), a scene can declare
+an explicit presentation duration and compose directly on a solid canvas.
+It has no environment, recorded steps, source video or capture provenance.
+Capture scenes retain their existing timing, cache identity and archive shape.
+
+Evaluate layer transforms, fades, reveals and backdrop transitions from the
+presentation clock in the Cordis player. The offline renderer uses this same
+player. Consecutive static composition backdrops can dissolve, wipe or slide
+over one another. Layer keyframes control the motion of diagrams, labels and
+other foreground content independently.
+
+## Narration and caption tracks
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), use the existing
+presentation clock for recorded narration, synthesized narration and timed
+captions. Voice generation runs explicitly on the host through a replaceable
+Cordis provider. Builds package the resulting audio so playback and video
+export work offline. The initial provider invokes the separately installed
+Piper executable and a locally provisioned voice model.
+
+Keep caption tracks selectable and preserve them in silent exports. The video
+renderer encodes the picture once per render and muxes the selected tracks.
+A silent render omits the audio stream. Web playback uses the same cue
+positions and supports independent caption and narration controls.

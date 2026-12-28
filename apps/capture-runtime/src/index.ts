@@ -6,7 +6,7 @@ import { capture } from '@demogen/capture-gstreamer'
 import { assemble, protocol, version } from '@demogen/core'
 import { desktop, dialog } from '@demogen/desktop-x11'
 import { clock, interaction } from '@demogen/interaction-human'
-import { renderer } from '@demogen/renderer'
+import { narrationRenderer, renderer } from '@demogen/renderer'
 
 function emit(data: object) {
   console.log(JSON.stringify({ protocol, version, ...data }))
@@ -15,10 +15,10 @@ async function run() {
   const input = JSON.parse(readFileSync(0, 'utf8'))
   if (input.protocol !== protocol || input.version !== version) throw Error('Incompatible runtime')
   const ctx = await assemble(
-    input.render ? [renderer] : [desktop, dialog, browser, auth, capture, interaction],
+    input.render ? [narrationRenderer, renderer] : [desktop, dialog, browser, auth, capture, interaction],
   )
   try {
-    if (input.render) return await ctx.get('renderer').render(input.format)
+    if (input.render) return await ctx.get('renderer').render(input.format, input.silent === true)
     const plan = input.plan
     for (const file of input.files) copyFileSync('/work/' + file, '/tmp/demo/Documents/' + basename(file))
     const context = await ctx.get('browser').open()

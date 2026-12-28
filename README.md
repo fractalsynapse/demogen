@@ -6,10 +6,10 @@ Demogen records repeatable browser demonstrations from YAML. A Cordis CLI direct
 
 ## Build and install
 
-Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. For a published release, install `@fractalsynapse/demogen` and pull its matching `ghcr.io/fractalsynapse/demogen` image. The npm registration placeholder contains no CLI. Use the local build until both artifacts are available.
+Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. For a published release, install `@fractalsynapse/demogen` and pull its matching `ghcr.io/fractalsynapse/demogen` image.
 
 ```sh
-npm install --global @fractalsynapse/demogen@0.1.4
+npm install --global @fractalsynapse/demogen@0.1.5
 demogen runtime install
 demogen --version
 ```
@@ -25,14 +25,14 @@ docker build -f containers/Dockerfile -t demogen:dev .
 export DEMOGEN_IMAGE=demogen:dev
 mkdir -p "$HOME/.local/share/demogen"
 (cd apps/cli && npm pack --pack-destination "$HOME/.local/share/demogen")
-npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.4.tgz"
+npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.5.tgz"
 export PATH="$HOME/.local/share/demogen/node_modules/.bin:$PATH"
 demogen runtime inspect
 ```
 
 ## CI and releases
 
-[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.4`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
+[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.5`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
 
 ## Record a demo
 
@@ -73,6 +73,34 @@ demogen video render .demogen/output/welcome/welcome.js --format mp4
 ```
 
 The output directory holds a portable `.demogen` archive, a standalone script, a static `web/` directory, an MP4 and a WebM. Keep `.demogen/.cache` for future edits. The original desktop pointer and application pixels remain part of the recording.
+
+## Build an animated scene without a capture
+
+A composition-only scene declares its duration and draws on a solid canvas.
+Use this for illustrated explainers, animated diagrams, title sequences and
+presentations made from existing media. It builds the same archive, standalone
+JavaScript and hosted player as a captured workflow.
+
+    demogen scene build explainer --format standalone
+    demogen video render .demogen/output/explainer/explainer.js --format mp4
+
+Scene compilation and web exports run on the host. MP4 and WebM encoding use
+the matching renderer image. See [composition-only scenes and motion](docs/composition-scenes.md)
+for a complete example with SVG assets, keyframes and backdrop transitions.
+
+## Add narration and selectable captions
+
+Use a recorded voiceover or generate speech from cue text with the local
+Piper provider. Narration, captions, browser clips and overlays share the
+scene timeline. Export a narrated video and a silent edition with captions.
+
+    demogen narration generate explainer
+    demogen scene build explainer --format standalone
+    demogen video render .demogen/output/explainer/explainer.demogen --format mp4
+    demogen video render .demogen/output/explainer/explainer.demogen --format mp4 --silent
+
+See the [narration guide](docs/narration.md) for voice profiles, recorded
+audio, caption tracks and provider plugins.
 
 ## Frame a workflow or add a title page
 
