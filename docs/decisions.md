@@ -25,3 +25,7 @@ For [#1](https://github.com/fractalsynapse/demogen/issues/1), keep the desktop r
 ## GitHub Actions and npm registration
 
 For [#1](https://github.com/fractalsynapse/demogen/issues/1), test feature branches, staging and integration PRs without registry write access. A push to main tests the runtime before publishing its commit image and updating latest. A bare major.minor.patch tag on main history promotes that same manifest, then publishes the matching public CLI through npm trusted publishing from release.yml. Keep id-token permission in the npm job alone. Staging the first 0.1.0 package on npm registers the name for trust configuration. The registration upload reserves 0.1.0. Use 0.1.1 for the first public CLI and matching image. Publish the CLI only from a numeric Git tag through Release.
+
+## Source checkout dependency layout
+
+Use pnpm with the committed lockfile and its hoisted dependency layout. This lets developers install the published CLI with npm from the source checkout for a smoke test. npm 11.21.3 crashed when it tried to deduplicate links in the previous pnpm layout. See the [npm resolver issue](https://github.com/npm/cli/issues/9459) and the [install instructions](../README.md#build-and-install).

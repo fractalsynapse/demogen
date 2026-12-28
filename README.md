@@ -9,12 +9,14 @@ Demogen records repeatable browser demonstrations from YAML. A Cordis CLI direct
 Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. For a published release, install `@fractalsynapse/demogen` and pull its matching `ghcr.io/fractalsynapse/demogen` image. The npm registration placeholder contains no CLI. Use the local build until both artifacts are available.
 
 ```sh
-npm install --global @fractalsynapse/demogen@0.1.1
+npm install --global @fractalsynapse/demogen@0.1.2
 demogen runtime install
 demogen --version
 ```
 
-For development, build the CLI and image from the same checkout.
+To add the CLI to an npm project, run `npm install @fractalsynapse/demogen` in that project and use `npx demogen`.
+
+For development, build the CLI and image from the same checkout. The workspace uses pnpm's hoisted dependency layout so npm can also install the released CLI for a smoke test. If a checkout still has an older, symlinked pnpm tree, move its existing dependency folders aside and run `pnpm install --frozen-lockfile` to rebuild under the current layout. Run `npm install --no-save @fractalsynapse/demogen` to test the published CLI in this checkout without adding it to the source project's dependencies.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -23,14 +25,14 @@ docker build -f containers/Dockerfile -t demogen:dev .
 export DEMOGEN_IMAGE=demogen:dev
 mkdir -p "$HOME/.local/share/demogen"
 (cd apps/cli && npm pack --pack-destination "$HOME/.local/share/demogen")
-npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.1.tgz"
+npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.2.tgz"
 export PATH="$HOME/.local/share/demogen/node_modules/.bin:$PATH"
 demogen runtime inspect
 ```
 
 ## CI and releases
 
-[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.1`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
+[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.2`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
 
 ## Record a demo
 
