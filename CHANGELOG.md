@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Use pnpm's hoisted dependency layout so npm can install the released CLI from the source checkout (#1).
+
 ## [0.1.1]
 
 First tagged distribution. Version 0.1.0 was reserved for npm registration.
