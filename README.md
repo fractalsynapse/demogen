@@ -14,7 +14,9 @@ demogen runtime install
 demogen --version
 ```
 
-For development, build the CLI and image from the same checkout.
+To add the CLI to an npm project, run `npm install @fractalsynapse/demogen` in that project and use `npx demogen`.
+
+For development, build the CLI and image from the same checkout. The workspace uses pnpm's hoisted dependency layout so npm can also install the released CLI for a smoke test. If a checkout still has an older, symlinked pnpm tree, move its existing dependency folders aside and run `pnpm install --frozen-lockfile` to rebuild under the current layout. Run `npm install --no-save @fractalsynapse/demogen` to test the published CLI in this checkout without adding it to the source project's dependencies.
 
 ```sh
 pnpm install --frozen-lockfile
