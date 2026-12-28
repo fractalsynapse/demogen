@@ -1,6 +1,6 @@
 # @demogen/composition
 
-Compiles an immutable recording into an editable timeline, validates archives and writes web output.
+Compiles authored presentations and recordings into editable timelines, validates archives and writes web output.
 
 ## Contract
 
@@ -8,7 +8,7 @@ Composition provides compile, extract and publish. Its file operations are synch
 
 ## Usage and recovery
 
-Run `demogen composition build welcome --format web` after capture.
+Run `demogen composition build welcome --format web` after capture. For a [composition-only scene](../../docs/composition-scenes.md), compile the plan without a capture directory.
 
 Fingerprint mismatch requires recapture. Reject invalid hashes and restore damaged source files from a verified copy.
 

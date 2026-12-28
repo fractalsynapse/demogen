@@ -1,8 +1,10 @@
 import { assemble, type Composition, opacity, service, sourceTime } from '@demogen/core'
 
 import { layoutPlugin } from './layout'
+import { motionPlugin } from './motion'
 
 const ready = assemble([
+  motionPlugin,
   layoutPlugin,
   service('timeline', [], () => ({ sourceTime })),
   service('opacity', [], () => opacity),
@@ -307,7 +309,10 @@ class Demo extends HTMLElement {
       const alpha = plugins.get('opacity')(l, visualTime)
       if (!alpha) return
       g.save()
-      g.globalAlpha = alpha
+      if (!plugins.get('motion').apply(g, l, visualTime, alpha)) {
+        g.restore()
+        return
+      }
       if (l.asset)
         g.drawImage(this.video.get(l.kind === 'video' ? String(i) : l.asset)!, l.x, l.y, l.width, l.height)
       else {

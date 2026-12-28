@@ -33,3 +33,16 @@ Use pnpm with the committed lockfile and its hoisted dependency layout. This let
 ## Retry npm registry verification
 
 The 0.1.2 release published successfully, then reached its registry visibility deadline before public reads returned the version. Verify public integrity in a read-only job after publishing. Give the registry six minutes for ordinary propagation retries and keep the original tarball available for verification reruns.
+
+## Composition-only scenes and motion
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), a scene can declare
+an explicit presentation duration and compose directly on a solid canvas.
+It has no environment, recorded steps, source video or capture provenance.
+Capture scenes retain their existing timing, cache identity and archive shape.
+
+Evaluate layer transforms, fades, reveals and backdrop transitions from the
+presentation clock in the Cordis player. The offline renderer uses this same
+player. Consecutive static composition backdrops can dissolve, wipe or slide
+over one another. Layer keyframes control the motion of diagrams, labels and
+other foreground content independently.

@@ -1,4 +1,4 @@
-import { identifier, screen, solid } from '@demogen/scene'
+import { easing, identifier, screen, solid, transitionKind } from '@demogen/scene'
 import { z } from 'zod'
 
 const number = z.number()
@@ -6,6 +6,17 @@ const ms = number.nonnegative()
 const digest = z.string().regex(/^[a-f0-9]{64}$/)
 const asset = z.string().regex(/^[a-f0-9]{64}\.[a-z0-9]+$/)
 const positive = number.positive()
+const unit = number.min(0).max(1)
+const motion = z.strictObject({
+  at: ms,
+  x: number,
+  y: number,
+  scale: positive,
+  rotate: number,
+  opacity: unit,
+  reveal: unit,
+  easing,
+})
 const layer = z.strictObject({
   kind: z.enum(['text', 'caption', 'image', 'video']),
   start: ms,
@@ -24,6 +35,7 @@ const layer = z.strictObject({
   size: positive,
   color: z.string(),
   background: z.string(),
+  animation: z.array(motion).min(1).optional(),
 })
 export const archiveSchema = z.strictObject({
   version: z.literal(1),
@@ -32,7 +44,8 @@ export const archiveSchema = z.strictObject({
   height: z.literal(1080),
   fps: z.literal(30),
   duration: positive.max(86400000),
-  source: asset,
+  source: asset.optional(),
+  background: solid.optional(),
   assets: z.record(asset, z.strictObject({ hash: digest, type: z.string(), data: z.string() })),
   layers: z.array(layer),
   layouts: z
@@ -46,11 +59,18 @@ export const archiveSchema = z.strictObject({
         asset: asset.optional(),
         fit: z.enum(['contain', 'cover']),
         screen,
+        transition: z
+          .strictObject({
+            kind: transitionKind,
+            duration: positive,
+            easing,
+          })
+          .optional(),
       }),
     )
     .optional(),
   chapters: z.array(z.strictObject({ title: z.string(), time: ms })),
   events: z.array(z.strictObject({ id: identifier, action: z.string(), start: ms, end: ms })),
-  clips: z.array(z.strictObject({ time: ms, start: ms, duration: positive, freeze: z.boolean() })).min(1),
-  provenance: z.strictObject({ version: z.string(), capture: digest }),
+  clips: z.array(z.strictObject({ time: ms, start: ms, duration: positive, freeze: z.boolean() })),
+  provenance: z.strictObject({ version: z.string(), capture: digest.optional() }),
 })

@@ -6,6 +6,25 @@ const duration = z.union([z.number().nonnegative(), z.string().regex(/^\d+(?:\.\
 export function ms(t: number | string) {
   return typeof t === 'number' ? t : parseFloat(t) * (t.endsWith('ms') ? 1 : 1000)
 }
+const positiveDuration = duration.refine((value) => ms(value) > 0, 'Expected a positive duration')
+const unit = z.number().min(0).max(1)
+export const easing = z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out'])
+export const transitionKind = z.enum(['dissolve', 'wipe-left', 'wipe-right', 'slide-left', 'slide-right'])
+const motion = z.strictObject({
+  at: duration,
+  x: z.number().optional(),
+  y: z.number().optional(),
+  scale: z.number().positive().optional(),
+  rotate: z.number().optional(),
+  opacity: unit.optional(),
+  reveal: unit.optional(),
+  easing: easing.optional(),
+})
+const transition = z.strictObject({
+  kind: transitionKind,
+  duration: positiveDuration,
+  easing: easing.optional(),
+})
 const time = z.union([duration, z.string().regex(/^[\w-]+(?:\s+[+-]\s+\d+(?:\.\d+)?(?:ms|s))?$/)])
 const locator = {
   role: z.string().optional(),
@@ -42,7 +61,8 @@ const overlay = z
     text: z.string().optional(),
     asset: file.optional(),
     start: time,
-    duration,
+    duration: positiveDuration,
+    animation: z.array(motion).min(1).optional(),
     fadeIn: duration.optional(),
     fadeOut: duration.optional(),
     opacity: z.number().min(0).max(1).optional(),
@@ -53,6 +73,13 @@ const overlay = z
     ...styles,
   })
   .refine((o) => (['image', 'video'].includes(o.kind) ? !!o.asset : !!o.text), 'Layer requires text or asset')
+  .refine(
+    ({ animation, duration }) =>
+      animation?.every(
+        (frame, i) => ms(frame.at) <= ms(duration) && (i === 0 || ms(frame.at) > ms(animation[i - 1].at)),
+      ) ?? true,
+    { path: ['animation'], message: 'Keyframe times must increase and fit the layer duration' },
+  )
 export const solid = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Expected a six-digit hex color')
 export const screen = z.union([
   z.literal(false),
@@ -77,7 +104,7 @@ export const screen = z.union([
 ])
 const layout = z.strictObject({
   start: time,
-  duration: duration.refine((v) => ms(v) > 0, 'Expected a positive layout duration'),
+  duration: positiveDuration,
   background: solid.optional(),
   asset: z
     .string()
@@ -88,6 +115,7 @@ const layout = z.strictObject({
   pause: z.boolean().optional(),
   fadeIn: duration.optional(),
   fadeOut: duration.optional(),
+  transition: transition.optional(),
 })
 const actions = {
   navigate: file,
@@ -132,11 +160,39 @@ const pace = z.strictObject({
   hover: duration.optional(),
   seed: z.number().int().optional(),
 })
+const presentation = {
+  version: v,
+  id: identifier,
+  title: file.optional(),
+  theme: identifier.optional(),
+  overlays: z.array(overlay).default([]),
+  chapters: z.array(z.strictObject({ title: file, start: time })).default([]),
+}
+const captureScene = z.strictObject({
+  ...presentation,
+  mode: z.literal('capture').optional(),
+  environment: identifier.optional(),
+  user: identifier.optional(),
+  steps: z.array(step).min(1),
+  layouts: z.array(layout.omit({ transition: true })).default([]),
+  holds: z.array(z.strictObject({ start: time, duration })).default([]),
+  trim: z.strictObject({ start: time, end: time }).optional(),
+})
+const compositionScene = z.strictObject({
+  ...presentation,
+  mode: z.literal('composition'),
+  duration: positiveDuration.refine((value) => ms(value) <= 86400000, 'Duration exceeds one day'),
+  background: solid.default('#000000'),
+  layouts: z
+    .array(layout.omit({ pause: true }).extend({ screen: z.literal(false).default(false) }))
+    .default([]),
+})
+
 export const schemas = {
   project: z.strictObject({
     version: v,
     name: file,
-    environment: identifier,
+    environment: identifier.optional(),
     theme: identifier.optional(),
     interaction: pace.optional(),
   }),
@@ -159,43 +215,41 @@ export const schemas = {
     authenticated: element,
   }),
   theme: z.strictObject({ version: v, ...styles }),
-  scene: z.strictObject({
-    version: v,
-    id: identifier,
-    title: file.optional(),
-    environment: identifier.optional(),
-    user: identifier.optional(),
-    theme: identifier.optional(),
-    steps: z.array(step).min(1),
-    layouts: z.array(layout).default([]),
-    overlays: z.array(overlay).default([]),
-    chapters: z.array(z.strictObject({ title: file, start: time })).default([]),
-    holds: z.array(z.strictObject({ start: time, duration })).default([]),
-    trim: z.strictObject({ start: time, end: time }).optional(),
-  }),
+  scene: z.discriminatedUnion('mode', [compositionScene, captureScene]),
 }
 export type Scene = z.output<typeof schemas.scene>
+export type CaptureScene = z.output<typeof captureScene>
 export type Environment = z.output<typeof schemas.environment>
-export interface Plan {
-  scene: Scene
-  env: Environment
-  user?: z.output<typeof schemas.user>
+interface PlanBase {
   theme?: z.output<typeof schemas.theme>
-  interaction: z.output<typeof pace>
-  fingerprint: string
   root: string
   assets: Record<string, string>
 }
+export interface CapturePlan extends PlanBase {
+  scene: CaptureScene
+  env: Environment
+  user?: z.output<typeof schemas.user>
+  interaction: z.output<typeof pace>
+  fingerprint: string
+}
+export interface CompositionPlan extends PlanBase {
+  scene: z.output<typeof compositionScene>
+  env?: never
+}
+export type Plan = CapturePlan | CompositionPlan
 export function checkAnchors(scene: Scene) {
   const ids = new Set<string>(['start', 'end'])
-  for (const [i, step] of scene.steps.entries()) {
+  for (const [i, step] of (scene.mode === 'composition' ? [] : scene.steps).entries()) {
     const id = step.id ?? 'step-' + (i + 1)
     if (ids.has(id)) throw Error('Duplicate or reserved anchor ' + id)
     ids.add(id)
   }
-  for (const t of [...scene.overlays, ...scene.layouts, ...scene.holds, ...scene.chapters]
-    .map((x) => x.start)
-    .concat(scene.trim ? [scene.trim.start, scene.trim.end] : [])) {
+  const times = [...scene.overlays, ...scene.layouts, ...scene.chapters].map((cue) => cue.start)
+  if (scene.mode !== 'composition') {
+    times.push(...scene.holds.map((hold) => hold.start))
+    if (scene.trim) times.push(scene.trim.start, scene.trim.end)
+  }
+  for (const t of times) {
     if (typeof t === 'string' && !duration.safeParse(t).success && !ids.has(t.split(/\s/)[0]))
       throw Error('Undefined anchor ' + t)
   }

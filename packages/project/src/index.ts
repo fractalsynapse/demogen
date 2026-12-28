@@ -80,14 +80,6 @@ export function load(root: string, name: string, environment?: string): Plan {
     const message = (e as Error).message
     failure(message, message.replace(/^.*anchor /, ''))
   }
-  const env = read(root, 'environment', environment ?? scene.environment ?? project.environment)
-  const user = scene.user ? read(root, 'user', scene.user) : undefined
-  for (const path of [env.url, ...(env.readiness ?? []), user?.path, ...scene.steps.map((s) => s.navigate)]) {
-    if (!path) continue
-    const url = new URL(path, env.url)
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
-      throw Error('Expected HTTP(S) URL without embedded credentials')
-  }
   const themeName = scene.theme ?? project.theme
   const theme = themeName ? read(root, 'theme', themeName) : undefined
   const assets: Record<string, string> = Object.create(null)
@@ -104,15 +96,26 @@ export function load(root: string, name: string, environment?: string): Plan {
     assets[file] = path
     return hash(readFileSync(path))
   }
-  const files = scene.steps.flatMap((s) =>
-    s.upload ? [asset(s.upload.file)] : s.download?.expect ? [asset(s.download.expect)] : [],
-  )
   for (const layout of scene.layouts) if (layout.asset) asset(layout.asset)
   for (const layer of scene.overlays) {
     if (layer.asset) asset(layer.asset)
     if (layer.font) asset(layer.font)
   }
   if (theme?.font) asset(theme.font)
+  if (scene.mode === 'composition') return { scene, theme, assets, root }
+  const envName = environment ?? scene.environment ?? project.environment
+  if (!envName) throw Error('Capture scene ' + name + ' requires an environment')
+  const env = read(root, 'environment', envName)
+  const user = scene.user ? read(root, 'user', scene.user) : undefined
+  for (const path of [env.url, ...(env.readiness ?? []), user?.path, ...scene.steps.map((s) => s.navigate)]) {
+    if (!path) continue
+    const url = new URL(path, env.url)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
+      throw Error('Expected HTTP(S) URL without embedded credentials')
+  }
+  const files = scene.steps.flatMap((s) =>
+    s.upload ? [asset(s.upload.file)] : s.download?.expect ? [asset(s.download.expect)] : [],
+  )
   const interaction = project.interaction ?? {}
   return {
     scene,

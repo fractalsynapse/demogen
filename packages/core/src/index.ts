@@ -27,6 +27,25 @@ export interface Asset {
   data: string
   hash: string
 }
+export type Easing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out'
+
+export interface Keyframe {
+  at: number
+  x: number
+  y: number
+  scale: number
+  rotate: number
+  opacity: number
+  reveal: number
+  easing: Easing
+}
+
+export type Transition = {
+  kind: 'dissolve' | 'wipe-left' | 'wipe-right' | 'slide-left' | 'slide-right'
+  duration: number
+  easing: Easing
+}
+
 export type Layer = {
   kind: 'text' | 'caption' | 'video' | 'image'
   start: number
@@ -45,6 +64,7 @@ export type Layer = {
   color: string
   background: string
   font?: string
+  animation?: Keyframe[]
 }
 export type Fade = Pick<Layer, 'start' | 'duration' | 'fadeIn' | 'fadeOut'>
 export interface ScreenFrame {
@@ -61,6 +81,7 @@ export interface Layout extends Fade {
   asset?: string
   fit: 'contain' | 'cover'
   screen: false | ScreenFrame
+  transition?: Transition
 }
 export interface Composition {
   version: 1
@@ -69,16 +90,18 @@ export interface Composition {
   height: number
   fps: number
   duration: number
-  source: string
+  source?: string
+  background?: string
   assets: Record<string, Asset>
   layers: Layer[]
   layouts?: Layout[]
   chapters: { title: string; time: number }[]
   clips: { time: number; start: number; duration: number; freeze: boolean }[]
   events: { id: string; action: string; start: number; end: number }[]
-  provenance: { version: string; capture: string }
+  provenance: { version: string; capture?: string }
 }
 export function sourceTime(c: Composition, t: number) {
+  if (!c.source) return t
   const clip = c.clips.findLast((x) => x.time <= t) ?? c.clips[0]
   return clip.start + (clip.freeze ? 0 : Math.max(0, Math.min(clip.duration, t - clip.time)))
 }

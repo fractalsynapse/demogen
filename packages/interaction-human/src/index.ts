@@ -4,14 +4,19 @@ import { setTimeout as wait } from 'node:timers/promises'
 import type { locate } from '@demogen/browser-playwright'
 import { type Context, service } from '@demogen/core'
 import type * as desktop from '@demogen/desktop-x11'
-import { ms, type Plan, type Scene, type Target } from '@demogen/scene'
+import { type CapturePlan, type CaptureScene, ms, type Target } from '@demogen/scene'
 import type { BrowserContext, FrameLocator, Page } from 'playwright-core'
 export const clock = () => Number(process.hrtime.bigint()) / 1e6
 function driver(ctx: Context) {
   const { x, click, glide, key, type }: typeof desktop = ctx.get('desktop')
   const { button }: typeof desktop = ctx.get('dialog')
   const find: typeof locate = ctx.get('browser').locate
-  return async (context: BrowserContext, plan: Plan, origin: number, progress: (id: string) => void) => {
+  return async (
+    context: BrowserContext,
+    plan: CapturePlan,
+    origin: number,
+    progress: (id: string) => void,
+  ) => {
     const events = []
     // Keep Playwright from automatically dismissing JavaScript dialogs.
     // Chromium owns the visible modal. Respond through the desktop keyboard.
@@ -80,7 +85,7 @@ function driver(ctx: Context) {
       )
         throw Error('Target moved or is obscured')
     }
-    async function action(s: Scene['steps'][number]) {
+    async function action(s: CaptureScene['steps'][number]) {
       if (s.navigate) {
         await page.goto(new URL(s.navigate, plan.env.url).href)
         scope = page

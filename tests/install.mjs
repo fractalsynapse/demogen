@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -25,6 +34,74 @@ try {
   assert.deepEqual(JSON.parse(run('project', 'validate', '--json')), ['welcome'])
   assert.ok(existsSync(join(cwd, 'node_modules/@fractalsynapse/demogen/dist/scene.schema.json')))
   assert.throws(() => run('scene', 'validate', 'missing'))
+  const project = join(cwd, 'art')
+  const scene = join(project, '.demogen/scenes')
+  const directory = join(project, '.demogen/output/art')
+  mkdirSync(scene, { recursive: true })
+  writeFileSync(join(project, '.demogen/project.yaml'), 'version: 1\nname: Art')
+  writeFileSync(
+    join(scene, 'art.yaml'),
+    `version: 1
+id: art
+mode: composition
+duration: 4s
+background: "#101825"
+layouts:
+  - {start: 0, duration: 1s, background: "#d22222"}
+  - {start: 1s, duration: 1s, background: "#2244d2", transition: {kind: dissolve, duration: 500ms}}
+  - {start: 2s, duration: 1s, background: "#22d244", transition: {kind: wipe-left, duration: 500ms}}
+  - {start: 3s, duration: 1s, background: "#ebac22", transition: {kind: slide-right, duration: 500ms}}
+overlays:
+  - kind: text
+    text: Motion
+    start: 0
+    duration: 4s
+    x: 200
+    y: 100
+    width: 400
+    height: 100
+    background: "#ffffff"
+    color: "#000000"
+    animation:
+      - {at: 0, reveal: 0, opacity: 0}
+      - {at: 300ms, reveal: 1, opacity: 1, easing: ease-out}
+      - {at: 700ms, x: 400, scale: 1.2, rotate: 10, easing: ease-in-out}
+`,
+  )
+  assert.deepEqual(JSON.parse(run('project', 'validate', '--project', project, '--json')), ['art'])
+  run('scene', 'build', 'art', '--project', project, '--format', 'standalone')
+  run('export', 'web', 'art', '--project', project)
+  assert.equal(existsSync(join(project, '.demogen/.cache')), false)
+  const artArchive = JSON.parse(readFileSync(join(directory, 'art.demogen'), 'utf8'))
+  assert.equal(artArchive.duration, 4000)
+  assert.equal('source' in artArchive, false)
+  assert.deepEqual(artArchive.assets, {})
+  assert.throws(() => run('scene', 'capture', 'art', '--project', project), /composition-only/)
+  if (process.argv.includes('--desktop') || process.argv.includes('--composition')) {
+    const image = process.env.DEMOGEN_IMAGE ?? 'demogen:dev'
+    process.env.DEMOGEN_IMAGE = image
+    run('video', 'render', join(directory, 'art.js'), '--format', 'mp4')
+    execFileSync(
+      'docker',
+      [
+        'run',
+        '--rm',
+        '--init',
+        '--network',
+        'none',
+        '--shm-size=1g',
+        '-v',
+        directory + ':/sample:ro',
+        '-v',
+        join(process.cwd(), 'tests/composition-only.mjs') + ':/app/composition-only.mjs:ro',
+        '--entrypoint',
+        'node',
+        image,
+        '/app/composition-only.mjs',
+      ],
+      { stdio: 'inherit' },
+    )
+  }
   if (process.argv.includes('--desktop')) {
     const image = process.env.DEMOGEN_IMAGE ?? 'demogen:dev'
     process.env.DEMOGEN_IMAGE = image

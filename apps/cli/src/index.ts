@@ -24,7 +24,7 @@ const preset: Component[] = [
   runtime,
   environment,
   composition,
-  group('project', ['project', 'captureRuntime'], (ctx) => {
+  group('project', ['project', 'captureRuntime', 'composition'], (ctx) => {
     const p: typeof import('@demogen/project') = ctx.get('project')
     return {
       init: (a) => p.init(start(a)),
@@ -34,7 +34,11 @@ const preset: Component[] = [
         for (const name of p.list(root, 'environments')) p.read(root, 'environment', name)
         for (const name of p.list(root, 'users')) p.read(root, 'user', name)
         for (const name of p.list(root, 'themes')) p.read(root, 'theme', name)
-        return p.list(root).map((id) => p.load(root, id).scene.id)
+        return p.list(root).map((id) => {
+          const plan = p.load(root, id)
+          if (!plan.env) ctx.get('composition').compile(plan)
+          return id
+        })
       },
       doctor: async (a) => ({
         root: p.discover(start(a)),
@@ -51,7 +55,9 @@ const preset: Component[] = [
     const p: typeof import('@demogen/project') = ctx.get('project')
     const run = (verb: 'up' | 'down' | 'status') => (a: Args) => {
       const root = p.discover(start(a))
-      const env = p.read(root, 'environment', a.name ?? p.read(root, 'project').environment)
+      const name = a.name ?? p.read(root, 'project').environment
+      if (!name) throw Error('Specify an environment or configure a project default')
+      const env = p.read(root, 'environment', name)
       return ctx.get('environment').manager(root, env, signal)[verb]()
     }
     return {
@@ -105,10 +111,16 @@ function workflow(namespace: string) {
         const pointer = join(cache, 'current')
         const archive = join(dir, id + '.demogen')
         if (verb === 'validate') {
-          results.push({ id, fingerprint: plan.fingerprint, steps: plan.scene.steps.length })
+          results.push(
+            plan.env
+              ? { id, fingerprint: plan.fingerprint, steps: plan.scene.steps.length }
+              : { id, mode: 'composition', duration: engine.compile(plan).duration, steps: 0 },
+          )
           continue
         }
-        if (namespace === 'scene') {
+        if (!plan.env && namespace === 'scene' && (verb === 'capture' || verb === 'run'))
+          throw Error(id + ' is a composition-only scene. Use scene build')
+        if (namespace === 'scene' && plan.env) {
           const manager = ctx.get('environment').manager(root, plan.env, signal)
           const owned = await manager.up()
           try {
@@ -122,8 +134,8 @@ function workflow(namespace: string) {
             if (owned) await manager.down()
           }
         }
-        if (!existsSync(pointer)) throw Error('Run scene capture ' + id + ' first')
-        const c = engine.compile(plan, readFileSync(pointer, 'utf8'))
+        if (plan.env && !existsSync(pointer)) throw Error('Run scene capture ' + id + ' first')
+        const c = engine.compile(plan, plan.env ? readFileSync(pointer, 'utf8') : undefined)
         if (verb === 'inspect') {
           results.push({ id, duration: c.duration, chapters: c.chapters, events: c.events })
           continue

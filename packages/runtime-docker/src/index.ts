@@ -6,7 +6,7 @@ import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
 import { image, protocol, service, version } from '@demogen/core'
-import type { Plan } from '@demogen/scene'
+import type { CapturePlan } from '@demogen/scene'
 
 const exec = promisify(execFile)
 const ref = () => process.env.DEMOGEN_IMAGE || image
@@ -87,7 +87,7 @@ export async function execute(
     if (!done) await exec('docker', ['rm', '--force', name]).catch(() => {})
   }
 }
-export async function capture(plan: Plan, dir: string, signal: AbortSignal, dry = false) {
+export async function capture(plan: CapturePlan, dir: string, signal: AbortSignal, dry = false) {
   const files = [
     ...new Set(
       plan.scene.steps.flatMap((s) => [s.upload?.file, s.download?.expect]).filter((f): f is string => !!f),
