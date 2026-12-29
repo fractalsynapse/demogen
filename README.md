@@ -93,7 +93,8 @@ for a complete example with SVG assets, keyframes and backdrop transitions.
 Use named story beats to connect a claim to its evidence. Trim and reframe
 recorded clips in the scene, and align shots and diagram layers to the same
 focus point. Picture cuts can follow narration phrase markers while captions
-move with the voice. See the [editorial timeline guide](docs/editorial-timeline.md).
+move with the voice. Attach connectors to moving layers and animate a
+badge along the same path. See the [editorial timeline guide](docs/editorial-timeline.md).
 
 ## Add narration and selectable captions
 

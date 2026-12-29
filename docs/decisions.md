@@ -72,3 +72,11 @@ Keep diagram paths and nodes independently addressable.
 Resolve narration and phrase anchors before compiling picture and captions.
 When dialogue matching is enabled, measure active PCM windows and bake the
 peak-limited gain into the packaged WAV so web and encoded output share it.
+
+## Coordinated diagram motion
+
+Resolve connector endpoints from the transformed ports of named layers.
+Keep connectors, their nodes, and their followers in a shared camera space.
+Sample the drawn connector and the travelling badge from the same polyline
+on every frame. Give travel keyframes the same named presentation anchors
+as destination effects so their timing remains aligned when an edit moves.

@@ -290,3 +290,71 @@ it('aligns a source action, picture cut, diagram focus and phrase on separate cl
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('compiles coordinated motion against a named arrival and rejects broken links', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demogen-coordinated-'))
+  try {
+    const root = init(dir)
+    const scene = join(root, 'scenes/journey.yaml')
+    const overlays = [
+      { id: 'hub', kind: 'text', text: 'Hub', start: 0, duration: 4000 },
+      { id: 'workspace', kind: 'text', text: 'Workspace', start: 0, duration: 4000 },
+      {
+        id: 'route',
+        kind: 'path',
+        start: 0,
+        duration: 4000,
+        stroke: {
+          width: 4,
+          points: [
+            { layer: 'hub', x: 1, y: 0.5 },
+            { layer: 'workspace', x: 0, y: 0.5 },
+          ],
+        },
+      },
+      {
+        id: 'badge',
+        kind: 'text',
+        text: '0.1.0',
+        start: 500,
+        duration: 3500,
+        follow: {
+          path: 'route',
+          keyframes: [
+            { at: 1000, progress: 0 },
+            { at: 'arrived', progress: 1 },
+          ],
+        },
+      },
+    ]
+    writeFileSync(
+      scene,
+      JSON.stringify({
+        version: 1,
+        id: 'journey',
+        mode: 'composition',
+        duration: 4000,
+        overlays,
+        beats: [
+          { id: 'arrived', at: 3000, status: 'illustrative', claim: 'Version arrives', evidence: 'Diagram' },
+        ],
+      }),
+    )
+    const composition = compile(load(root, 'journey'))
+    expect(composition.layers[3].follow?.keyframes).toEqual([
+      { at: 500, progress: 0, easing: 'linear' },
+      { at: 2500, progress: 1, easing: 'linear' },
+    ])
+    expect(extract(JSON.stringify(composition))).toEqual(composition)
+    composition.layers[2].stroke!.points[1].layer = 'badge'
+    expect(() => extract(JSON.stringify(composition))).toThrow(/Invalid connector port badge/)
+    composition.layers[2].stroke!.points[1].layer = 'workspace'
+    composition.layers[3].follow!.path = 'missing'
+    expect(() => extract(JSON.stringify(composition))).toThrow(/Invalid follow path missing/)
+    composition.layers[3].follow!.path = 'route'
+    composition.layers[3].follow!.keyframes[1].at = 500
+    expect(() => extract(JSON.stringify(composition))).toThrow(/Follow keyframes must increase/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

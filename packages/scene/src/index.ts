@@ -40,9 +40,13 @@ const shot = z.strictObject({
   reframes: z.array(reframe).min(1).optional(),
 })
 export const stroke = z.strictObject({
-  points: z.array(normalizedPoint).min(2).max(256),
+  points: z
+    .array(normalizedPoint.extend({ layer: identifier.optional() }))
+    .min(2)
+    .max(256),
   width: z.number().positive(),
 })
+export const followKeyframeFields = { progress: unit, easing }
 const locator = {
   role: z.string().optional(),
   name: z.string().optional(),
@@ -84,6 +88,20 @@ const overlay = z
     animation: z.array(motion).min(1).optional(),
     shot: shot.optional(),
     stroke: stroke.optional(),
+    follow: z
+      .strictObject({
+        path: identifier,
+        keyframes: z
+          .array(
+            z.strictObject({
+              ...followKeyframeFields,
+              at: time,
+              easing: easing.optional(),
+            }),
+          )
+          .min(2),
+      })
+      .optional(),
     focus: z.strictObject({ anchor: identifier, point: normalizedPoint.optional() }).optional(),
     fadeIn: duration.optional(),
     fadeOut: duration.optional(),
@@ -378,6 +396,7 @@ export function checkAnchors(scene: Scene) {
     ...scene.captions,
     ...Object.values(scene.cameras),
   ].map((cue) => cue.start)
+  for (const layer of scene.overlays) for (const frame of layer.follow?.keyframes ?? []) times.push(frame.at)
   times.forEach(check)
   const layers = new Set<string>()
   for (const layer of scene.overlays) {

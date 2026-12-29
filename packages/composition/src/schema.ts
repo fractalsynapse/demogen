@@ -2,6 +2,7 @@ import {
   cropFields,
   cropFits,
   easing,
+  followKeyframeFields,
   identifier,
   screen,
   solid,
@@ -49,6 +50,12 @@ const layer = z.strictObject({
   background: z.string(),
   animation: z.array(motion).min(1).optional(),
   stroke: stroke.optional(),
+  follow: z
+    .strictObject({
+      path: identifier,
+      keyframes: z.array(z.strictObject({ ...followKeyframeFields, at: ms })).min(2),
+    })
+    .optional(),
   shot: z
     .strictObject({
       start: ms,

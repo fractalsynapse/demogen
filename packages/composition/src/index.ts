@@ -149,7 +149,7 @@ function validateEditorial(c: Composition) {
       throw Error('Invalid or repeated story beat ' + beat.id)
     beats.add(beat.id)
   }
-  const layers = new Set<string>()
+  const layers = new Map<string, Layer>()
   for (const camera of Object.values(c.cameras ?? {})) {
     if (
       camera.animation.some(
@@ -165,7 +165,7 @@ function validateEditorial(c: Composition) {
       throw Error('Undefined camera group ' + layer.group)
     if (layer.id) {
       if (layers.has(layer.id)) throw Error('Duplicate layer ' + layer.id)
-      layers.add(layer.id)
+      layers.set(layer.id, layer)
     }
     if ((layer.kind === 'path') !== !!layer.stroke || (layer.kind === 'path' && layer.asset))
       throw Error('Invalid layer path')
@@ -177,6 +177,28 @@ function validateEditorial(c: Composition) {
       )
     )
       throw Error('Invalid reframe timing')
+  }
+  for (const layer of c.layers) {
+    const ports = layer.stroke?.points.filter((point) => point.layer !== undefined) ?? []
+    if (ports.length && layer.animation?.some(({ x, y, scale, rotate }) => x || y || scale !== 1 || rotate))
+      throw Error('Attached paths take their position from their ports')
+    for (const { layer: name } of ports) {
+      const node = layers.get(name!)
+      if (!node || node.kind === 'path' || node.follow || node.group !== layer.group)
+        throw Error('Invalid connector port ' + name + '. Use a node in the same camera group')
+    }
+    if (layer.follow) {
+      const path = layers.get(layer.follow.path)
+      if (layer.kind === 'path' || !path?.stroke || path.group !== layer.group)
+        throw Error('Invalid follow path ' + layer.follow.path + '. Use a path in the same camera group')
+      if (
+        layer.follow.keyframes.some(
+          (frame, i, frames) =>
+            frame.at < 0 || frame.at > layer.duration || (i > 0 && frame.at <= frames[i - 1].at),
+        )
+      )
+        throw Error('Follow keyframes must increase and fit the layer duration')
+    }
   }
 }
 
@@ -353,6 +375,18 @@ export function compile(plan: Plan, dir?: string, checkOnly = false): Compositio
       ...(o.animation ? { animation: keyframes(o.animation) } : {}),
       ...(o.shot ? { shot: compileShot(plan, o.shot) } : {}),
       ...(o.stroke ? { stroke: o.stroke } : {}),
+      ...(o.follow
+        ? {
+            follow: {
+              path: o.follow.path,
+              keyframes: o.follow.keyframes.map((frame) => ({
+                at: time(frame.at) - start,
+                progress: frame.progress,
+                easing: frame.easing ?? 'linear',
+              })),
+            },
+          }
+        : {}),
     }
   })
   const layouts: Composition['layouts'] = scene.layouts

@@ -107,6 +107,57 @@ cameras:
 Trim and crop are editorial tools. Put only approved imagery in the
 referenced sources because archives and exports include the source assets.
 
+## Keep moving nodes connected
+
+A point on a path can name a layer. Demogen interprets its normalized x and
+y as a port on that layer and follows the layer's translation, scale, and
+rotation. Points without a layer are normalized within the path itself.
+Use ordinary points for bends and named ports for points that travel with
+a node. Keep the nodes, path, and badge in the same camera group, or leave
+them all ungrouped.
+
+~~~yaml
+beats:
+  - {id: depart, at: 3s, status: illustrative, claim: Release leaves the catalog, evidence: Diagram}
+  - {id: arrive, at: 6s, status: illustrative, claim: Release reaches the workspace, evidence: Diagram}
+overlays:
+  - id: release-route
+    kind: path
+    start: 0
+    duration: 8s
+    color: "#9FE5BC"
+    stroke:
+      width: 6
+      points:
+        - {layer: hub, x: 1, y: 0.5}
+        - {layer: workspace, x: 0.25, y: 0.5}
+  - id: release-badge
+    kind: image
+    asset: assets/release-badge.svg
+    start: 0
+    duration: 8s
+    width: 168
+    height: 72
+    follow:
+      path: release-route
+      keyframes:
+        - {at: depart, progress: 0}
+        - {at: arrive, progress: 1, easing: ease-in-out}
+~~~
+
+Add the named `hub` and `workspace` layers to the same overlay list. Their
+ports follow their transforms while the entire diagram stays in one camera
+space. Apply reveal and opacity to the connector itself. Keep the
+connector's geometry anchored to its points. A port can attach to an
+ordinary layer, and a follower travels on a path.
+
+Follow keyframes use presentation time, including named beats and voice
+phrases. They place a layer's center at a proportion of the route length.
+The first and last progress values hold outside their keyed interval. Add
+an overlay or a camera move at the arrival beat to tie the response to
+that same time. Existing local scale, rotation, and fades can animate
+the travelling badge while its route is changing.
+
 ## Edit from the voice
 
 Picture and voice have independent starts, so a spoken line can lead into

@@ -43,13 +43,15 @@ function apply(g: CanvasRenderingContext2D, layer: Layer, t: number, alpha: numb
   }
   if (!motion.opacity || !motion.reveal) return false
   g.globalAlpha = alpha * motion.opacity
+  // Path geometry is transformed before it is drawn or sampled by a follower.
+  if (layer.stroke) return true
   const x = layer.x + layer.width / 2
   const y = layer.y + layer.height / 2
   g.translate(x + motion.x, y + motion.y)
   g.rotate((motion.rotate * Math.PI) / 180)
   g.scale(motion.scale, motion.scale)
   g.translate(-x, -y)
-  if (motion.reveal < 1 && !layer.stroke) {
+  if (motion.reveal < 1) {
     g.beginPath()
     g.rect(layer.x, layer.y, layer.width * motion.reveal, layer.height)
     g.clip()

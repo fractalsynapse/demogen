@@ -1,6 +1,6 @@
 import { type CameraTrack, type Layer, service } from '@demogen/core'
 
-import { sampleFrames, transformAt } from './motion'
+import { sampleFrames } from './motion'
 
 function cameraAt(g: CanvasRenderingContext2D, track: CameraTrack, time: number) {
   const { from, to, progress } = sampleFrames(track.animation, time - track.start)
@@ -49,31 +49,4 @@ function drawVideo(g: CanvasRenderingContext2D, video: HTMLVideoElement, layer: 
   )
 }
 
-function drawPath(g: CanvasRenderingContext2D, layer: Layer, offset: number) {
-  const stroke = layer.stroke!
-  const points = stroke.points.map((point) => ({
-    x: layer.x + point.x * layer.width,
-    y: layer.y + point.y * layer.height,
-  }))
-  const lengths = points.slice(1).map((point, i) => Math.hypot(point.x - points[i].x, point.y - points[i].y))
-  const reveal = layer.animation ? transformAt(layer.animation, offset).reveal : 1
-  let remaining = lengths.reduce((sum, length) => sum + length, 0) * reveal
-  g.beginPath()
-  g.moveTo(points[0].x, points[0].y)
-  for (const [i, length] of lengths.entries()) {
-    if (remaining <= 0) break
-    if (!length) continue
-    const to = points[i + 1]
-    const from = points[i]
-    const amount = Math.min(1, remaining / length)
-    g.lineTo(from.x + (to.x - from.x) * amount, from.y + (to.y - from.y) * amount)
-    remaining -= length
-  }
-  g.strokeStyle = layer.color
-  g.lineWidth = stroke.width
-  g.lineCap = 'round'
-  g.lineJoin = 'round'
-  g.stroke()
-}
-
-export const editorialPlugin = service('editorial', [], () => ({ cameraAt, shotTime, drawVideo, drawPath }))
+export const editorialPlugin = service('editorial', [], () => ({ cameraAt, shotTime, drawVideo }))

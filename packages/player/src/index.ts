@@ -1,5 +1,6 @@
 import { assemble, type Composition, opacity, service, sourceTime } from '@demogen/core'
 
+import { coordinationPlugin } from './coordination'
 import { editorialPlugin } from './editorial'
 import { layoutPlugin } from './layout'
 import { motionPlugin } from './motion'
@@ -10,6 +11,7 @@ const ready = assemble([
   narrationPlayer,
   layoutPlugin,
   editorialPlugin,
+  coordinationPlugin,
   service('timeline', [], () => ({ sourceTime })),
   service('opacity', [], () => opacity),
 ])
@@ -363,17 +365,20 @@ class Demo extends HTMLElement {
       }),
     )
     plugins.get('layout').paint(g, c, this.video, visualTime)
+    const coordination = plugins.get('coordination').frame(c.layers, visualTime)
     c.layers.forEach((l, i) => {
       const alpha = plugins.get('opacity')(l, visualTime)
       if (!alpha) return
       g.save()
       if (l.group && c.cameras?.[l.group]) editorial.cameraAt(g, c.cameras[l.group], visualTime)
+      const position = coordination.place(l)
+      if (position) g.translate(position.x, position.y)
       if (!plugins.get('motion').apply(g, l, visualTime, alpha)) {
         g.restore()
         return
       }
       if (l.kind === 'video') editorial.drawVideo(g, this.video.get(String(i)), l, visualTime - l.start)
-      else if (l.kind === 'path') editorial.drawPath(g, l, visualTime - l.start)
+      else if (l.kind === 'path') coordination.draw(g, l)
       else if (l.asset) g.drawImage(this.video.get(l.asset)!, l.x, l.y, l.width, l.height)
       else {
         g.fillStyle = l.background

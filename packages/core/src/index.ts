@@ -53,6 +53,15 @@ export interface Crop {
   height: number
 }
 export type Reframe = Crop & { at: number; easing: Easing }
+export interface PathPoint {
+  x: number
+  y: number
+  layer?: string
+}
+export interface PathFollow {
+  path: string
+  keyframes: { at: number; progress: number; easing: Easing }[]
+}
 export interface CameraTrack {
   start: number
   animation: Pick<Keyframe, 'at' | 'x' | 'y' | 'scale' | 'easing'>[]
@@ -86,7 +95,8 @@ export type Layer = {
   background: string
   font?: string
   animation?: Keyframe[]
-  stroke?: { points: { x: number; y: number }[]; width: number }
+  stroke?: { points: PathPoint[]; width: number }
+  follow?: PathFollow
   shot?: { start: number; duration?: number; reframes?: Reframe[] }
 }
 export type Fade = Pick<Layer, 'start' | 'duration' | 'fadeIn' | 'fadeOut'>
