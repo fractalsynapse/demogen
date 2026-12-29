@@ -10,6 +10,11 @@ A browser Cordis context supplies timeline, opacity, motion and layout services.
 
 Load the script, create a player and wait for loadedmetadata before seeking.
 
+The bundled editorial service samples shot ranges, crops, camera groups and
+diagram paths at the requested presentation time. The offline renderer uses
+the same service. See the [editorial timeline guide](../../docs/editorial-timeline.md)
+for the scene contract.
+
 Removing the element pauses playback and revokes blobs. Handle error events and verify byte ranges, manifest paths and codecs.
 
 Run `node tests/install.mjs --desktop` from the workspace root after building the CLI and any required desktop image.

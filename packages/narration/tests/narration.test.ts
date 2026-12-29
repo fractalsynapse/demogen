@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { assemble } from '@demogen/core'
 import { init, load } from '@demogen/project'
 import { expect, it } from 'vitest'
-import { generatedVoice, narration, type VoiceRegistry, voices } from '../src'
+import { generatedVoice, matchDialogue, narration, type VoiceRegistry, voices } from '../src'
 
 function wav() {
   const buffer = Buffer.alloc(44 + 16000)
@@ -22,6 +22,18 @@ function wav() {
   buffer.writeUInt32LE(buffer.length - 44, 40)
   return buffer
 }
+
+it('matches active dialogue while preserving silence and limiting peaks', () => {
+  const quiet = wav()
+  for (let offset = 44; offset < 44 + 8000; offset += 2) quiet.writeInt16LE(1000, offset)
+  const matched = matchDialogue(quiet, 500, -20)
+  expect(matched.readInt16LE(44)).toBe(3277)
+  expect(matched.readInt16LE(44 + 8000)).toBe(0)
+  expect(quiet.readInt16LE(44)).toBe(1000)
+  quiet.writeInt16LE(32767, 44)
+  expect(matchDialogue(quiet, 500, -20).readInt16LE(44)).toBeLessThan(29210)
+  expect(matchDialogue(wav(), 500, -20)).toEqual(wav())
+})
 
 it('caches synthesized speech by provider profile and spoken text and verifies its time slot', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'demogen-voice-'))

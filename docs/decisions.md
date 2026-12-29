@@ -60,3 +60,15 @@ Keep caption tracks selectable and preserve them in silent exports. The video
 renderer encodes the picture once per render and muxes the selected tracks.
 A silent render omits the audio stream. Web playback uses the same cue
 positions and supports independent caption and narration controls.
+
+## Editorial timeline
+
+Record the claim, its evidence and its status at named presentation beats.
+Keep action markers in source time and editorial beats in presentation time.
+Reframe immutable footage in the player. Let browser shots and diagram
+layers refer to the same canvas point so a cut can retain its visual focus.
+Keep diagram paths and nodes independently addressable.
+
+Resolve narration and phrase anchors before compiling picture and captions.
+When dialogue matching is enabled, measure active PCM windows and bake the
+peak-limited gain into the packaged WAV so web and encoded output share it.

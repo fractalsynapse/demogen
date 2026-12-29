@@ -100,6 +100,7 @@ export function load(root: string, name: string, environment?: string): Plan {
   for (const layer of scene.overlays) {
     if (layer.asset) asset(layer.asset)
     if (layer.font) asset(layer.font)
+    if (layer.shot?.markers) asset(layer.shot.markers)
   }
   if (theme?.font) asset(theme.font)
   const voices = Object.fromEntries(

@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
-import { type Composition, type Keyframe, service, version, webVtt } from '@demogen/core'
-import { generatedVoice } from '@demogen/narration'
-import { ms, type Plan } from '@demogen/scene'
+import { type Composition, type Keyframe, type Layer, service, version, webVtt } from '@demogen/core'
+import { generatedVoice, matchDialogue } from '@demogen/narration'
+import { identifier, ms, type Plan } from '@demogen/scene'
+import { z } from 'zod'
 import { archiveSchema } from './schema'
 
 const mime: Record<string, string> = {
@@ -76,11 +77,106 @@ function clock(total: number, events: Composition['events']) {
   anchors.set('start', 0)
   anchors.set('end', total)
   return (value: number | string) => {
-    if (typeof value === 'number' || /^\d+(\.\d+)?m?s$/.test(value)) return ms(value)
-    const [id, sign, delta] = value.split(/\s+/)
-    const base = anchors.get(id)
-    if (base === undefined) throw Error('Missing capture anchor ' + id)
-    return base + (delta ? (sign === '+' ? 1 : -1) * ms(delta) : 0)
+    const t = resolveAnchor(value, anchors)
+    if (t === undefined) throw Error('Missing capture anchor ' + value)
+    return t
+  }
+}
+
+function resolveAnchor(value: number | string, anchors: Map<string, number>) {
+  if (typeof value === 'number' || /^\d+(\.\d+)?m?s$/.test(value)) return ms(value)
+  const [id, sign, delta] = value.split(/\s+/)
+  const base = anchors.get(id)
+  return base === undefined ? undefined : base + (delta ? (sign === '+' ? 1 : -1) * ms(delta) : 0)
+}
+
+const sourceMarkers = z
+  .object({
+    duration: z.number().positive(),
+    events: z.array(
+      z.object({
+        id: identifier,
+        action: z.string(),
+        start: z.number().nonnegative(),
+        end: z.number().nonnegative(),
+      }),
+    ),
+  })
+  .refine(({ duration, events }) => {
+    const ids = new Set(['start', 'end'])
+    return events.every((event) => {
+      if (ids.has(event.id) || event.start > event.end || event.end > duration + 0.001) return false
+      ids.add(event.id)
+      return true
+    })
+  }, 'Source markers must be unique and inside the footage')
+
+function compileShot(
+  plan: Plan,
+  shot: NonNullable<Plan['scene']['overlays'][number]['shot']>,
+): NonNullable<Layer['shot']> {
+  const source =
+    shot.markers && sourceMarkers.parse(JSON.parse(readFileSync(plan.assets[shot.markers], 'utf8')))
+  const start = source
+    ? clock(source.duration, source.events)(shot.start ?? 0)
+    : resolveAnchor(shot.start ?? 0, new Map())
+  const duration = shot.duration === undefined ? undefined : ms(shot.duration)
+  if (start === undefined) throw Error('Named shot start requires source markers')
+  if (
+    start < 0 ||
+    (source && (start >= source.duration || start + (duration ?? 0) > source.duration + 0.001))
+  )
+    throw Error('Shot falls outside its source footage')
+  return {
+    start,
+    ...(duration === undefined ? {} : { duration }),
+    ...(shot.reframes
+      ? {
+          reframes: shot.reframes.map((frame) => ({
+            ...frame,
+            at: ms(frame.at),
+            easing: frame.easing ?? 'linear',
+          })),
+        }
+      : {}),
+  }
+}
+
+function validateEditorial(c: Composition) {
+  const beats = new Set<string>()
+  for (const beat of c.beats ?? []) {
+    if (beats.has(beat.id) || beat.time >= c.duration)
+      throw Error('Invalid or repeated story beat ' + beat.id)
+    beats.add(beat.id)
+  }
+  const layers = new Set<string>()
+  for (const camera of Object.values(c.cameras ?? {})) {
+    if (
+      camera.animation.some(
+        (frame, i, frames) =>
+          frame.at + camera.start > c.duration + 0.001 ||
+          (i === 0 ? frame.at !== 0 : frame.at <= frames[i - 1].at),
+      )
+    )
+      throw Error('Invalid camera keyframe timing')
+  }
+  for (const layer of c.layers) {
+    if (layer.group && (!c.cameras || !Object.hasOwn(c.cameras, layer.group)))
+      throw Error('Undefined camera group ' + layer.group)
+    if (layer.id) {
+      if (layers.has(layer.id)) throw Error('Duplicate layer ' + layer.id)
+      layers.add(layer.id)
+    }
+    if ((layer.kind === 'path') !== !!layer.stroke || (layer.kind === 'path' && layer.asset))
+      throw Error('Invalid layer path')
+    if (layer.shot && layer.kind !== 'video') throw Error('Only video layers can define a shot')
+    if (
+      layer.shot?.reframes?.some(
+        (frame, i, frames) =>
+          frame.at > layer.duration || (i === 0 ? frame.at !== 0 : frame.at <= frames[i - 1].at),
+      )
+    )
+      throw Error('Invalid reframe timing')
   }
 }
 
@@ -153,18 +249,77 @@ function keyframes(frames: NonNullable<Plan['scene']['overlays'][number]['animat
 
 export function compile(plan: Plan, dir?: string, checkOnly = false): Composition {
   const { scene, theme } = plan
-  const { clips, duration, events, time } = timeline(plan, dir)
+  const { clips, duration, events, time: captureTime } = timeline(plan, dir)
+  const beats = scene.beats
+    .map(({ at, ...beat }) => ({ ...beat, time: ms(at) }))
+    .sort((a, b) => a.time - b.time)
+  const anchors = new Map(beats.map((beat) => [beat.id, beat.time]))
+  const time = (value: string | number) => {
+    // A bare numeric time in a captured scene retains its source-clock semantics.
+    const t =
+      typeof value === 'string' && anchors.has(value.split(/\s+/)[0])
+        ? resolveAnchor(value, anchors)
+        : undefined
+    if (t === undefined) return captureTime(value)
+    if (t < 0 || t > duration) throw Error('Cue outside presentation: ' + value)
+    return t
+  }
   const assets: Composition['assets'] = {}
-  function add(path: string) {
+  function add(path: string, dialogueDuration?: number) {
     const ext = extname(path).toLowerCase()
     if (!mime[ext]) throw Error('Unsupported asset ' + ext)
-    const bytes = readFileSync(path),
-      hash = digest(bytes),
+    let bytes = readFileSync(path)
+    if (scene.dialogueLevel !== undefined && dialogueDuration !== undefined) {
+      if (ext !== '.wav') throw Error('Dialogue matching requires 16-bit PCM WAV narration')
+      bytes = matchDialogue(bytes, dialogueDuration, scene.dialogueLevel)
+    }
+    const hash = digest(bytes),
       id = hash + ext
     assets[id] = { hash, type: mime[ext], data: bytes.toString('base64') }
     return id
   }
   const source = plan.env && dir ? add(join(dir, 'capture.webm')) : undefined
+  const windows = scene.narration
+    .map((cue) => ({ start: time(cue.start), duration: ms(cue.duration), cue }))
+    .sort((a, b) => a.start - b.start)
+  validateTrack(windows, duration, 'Narration')
+  const narration: NonNullable<Composition['narration']> = []
+  const phraseCaptions: NonNullable<Composition['captions']> = []
+  for (const { cue, start, duration: span } of windows) {
+    const generated = 'voice' in cue && !checkOnly ? generatedVoice(plan, cue) : undefined
+    const length = generated?.duration ?? span
+    const path = 'asset' in cue ? plan.assets[cue.asset] : generated?.path
+    if (path) narration.push({ start, duration: length, asset: add(path, length) })
+    if (cue.id) anchors.set(cue.id, start)
+    if (cue.phrases) {
+      const phrases = cue.phrases.map((phrase) => ({
+        id: phrase.id,
+        start: ms(phrase.at),
+        duration: ms(phrase.duration),
+        text: phrase.text,
+      }))
+      validateTrack(phrases, length, 'Narration phrase')
+      for (const { id, start: offset, ...phrase } of phrases) {
+        anchors.set(id, start + offset)
+        phraseCaptions.push({ ...phrase, start: start + offset })
+      }
+    } else if ('voice' in cue) phraseCaptions.push({ start, duration: length, text: cue.text })
+  }
+  const cameras = Object.fromEntries(
+    Object.entries(scene.cameras).map(([name, camera]) => [
+      name,
+      {
+        start: time(camera.start),
+        animation: keyframes(camera.animation).map(({ at, x, y, scale, easing }) => ({
+          at,
+          x,
+          y,
+          scale,
+          easing,
+        })),
+      },
+    ]),
+  )
   const layers = scene.overlays.map((layer) => {
     const o = { ...theme, ...layer }
     const start = time(o.start),
@@ -172,18 +327,23 @@ export function compile(plan: Plan, dir?: string, checkOnly = false): Compositio
     if (span <= 0 || start >= duration) throw Error('Empty overlay')
     if (!source && start + span > duration + 0.001)
       throw Error('Overlay extends past the composition duration')
+    const width = o.width ?? 1600
+    const height = o.height ?? 116
+    const focus = o.focus && scene.focusPoints[o.focus.anchor]
     return {
       kind: o.kind,
+      ...(o.id ? { id: o.id } : {}),
+      ...(o.group ? { group: o.group } : {}),
       start,
       duration: span,
       text: o.text,
       align: o.align,
       asset: o.asset ? add(plan.assets[o.asset]) : undefined,
       font: o.font ? add(plan.assets[o.font]) : undefined,
-      x: o.x ?? 160,
-      y: o.y ?? (o.kind === 'caption' ? 886 : 96),
-      width: o.width ?? 1600,
-      height: o.height ?? 116,
+      x: focus ? focus.x - width * (o.focus?.point?.x ?? 0.5) : (o.x ?? 160),
+      y: focus ? focus.y - height * (o.focus?.point?.y ?? 0.5) : (o.y ?? (o.kind === 'caption' ? 886 : 96)),
+      width,
+      height,
       size: o.size ?? 48,
       color: o.color ?? '#fff',
       background: o.background ?? 'rgba(20,30,48,0.93)',
@@ -191,11 +351,13 @@ export function compile(plan: Plan, dir?: string, checkOnly = false): Compositio
       fadeIn: ms(o.fadeIn ?? 0),
       fadeOut: ms(o.fadeOut ?? 0),
       ...(o.animation ? { animation: keyframes(o.animation) } : {}),
+      ...(o.shot ? { shot: compileShot(plan, o.shot) } : {}),
+      ...(o.stroke ? { stroke: o.stroke } : {}),
     }
   })
   const layouts: Composition['layouts'] = scene.layouts
     .map((l) => ({
-      start: time(l.start),
+      start: source ? captureTime(l.start) : time(l.start),
       duration: ms(l.duration),
       fadeIn: ms(l.fadeIn ?? 0),
       fadeOut: ms(l.fadeOut ?? 0),
@@ -214,29 +376,12 @@ export function compile(plan: Plan, dir?: string, checkOnly = false): Compositio
         : {}),
     }))
     .sort((a, b) => a.start - b.start)
-  const narration: NonNullable<Composition['narration']> = []
   const captions = scene.captions.map((cue) => ({
     start: time(cue.start),
     duration: ms(cue.duration),
     text: cue.text,
   }))
-  const windows = scene.narration
-    .map((cue) => ({
-      start: time(cue.start),
-      duration: ms(cue.duration),
-      cue,
-    }))
-    .sort((a, b) => a.start - b.start)
-  validateTrack(windows, duration, 'Narration')
-  for (const { cue, start, duration: span } of windows) {
-    if ('asset' in cue) narration.push({ start, duration: span, asset: add(plan.assets[cue.asset]) })
-    else {
-      const generated = checkOnly ? undefined : generatedVoice(plan, cue)
-      const length = generated?.duration ?? span
-      captions.push({ start, duration: length, text: cue.text })
-      if (generated) narration.push({ start, duration: length, asset: add(generated.path) })
-    }
-  }
+  captions.push(...phraseCaptions)
   captions.sort((a, b) => a.start - b.start)
   const result: Composition = {
     version: 1,
@@ -249,6 +394,8 @@ export function compile(plan: Plan, dir?: string, checkOnly = false): Compositio
     ...(scene.mode === 'composition' ? { background: scene.background } : {}),
     assets,
     layers,
+    ...(beats.length ? { beats } : {}),
+    ...(Object.keys(cameras).length ? { cameras } : {}),
     ...(narration.length ? { narration } : {}),
     ...(captions.length ? { captions } : {}),
     ...(layouts.length ? { layouts } : {}),
@@ -261,6 +408,7 @@ export function compile(plan: Plan, dir?: string, checkOnly = false): Compositio
   }
   validateLayouts(result)
   validateNarration(result)
+  validateEditorial(result)
   return result
 }
 export function extract(bytes: string): Composition {
@@ -289,6 +437,7 @@ export function extract(bytes: string): Composition {
   }
   validateLayouts(c)
   validateNarration(c)
+  validateEditorial(c)
   for (const layer of c.layers) {
     if (layer.start >= c.duration || (layer.font && c.assets[layer.font]?.type !== 'font/woff2'))
       throw Error('Invalid layer timing or font')
@@ -304,7 +453,7 @@ export function extract(bytes: string): Composition {
     if (layer.kind === 'image' || layer.kind === 'video') {
       if (!layer.asset || !c.assets[layer.asset]?.type.startsWith(layer.kind + '/'))
         throw Error('Invalid layer asset')
-    } else if (!layer.text) throw Error('Missing layer text')
+    } else if (layer.kind !== 'path' && !layer.text) throw Error('Missing layer text')
   }
   for (const [id, a] of Object.entries(c.assets)) {
     const ext = extname(id)

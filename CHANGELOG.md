@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Edit browser clips and animated diagrams on one timeline with story beats, source action markers, keyframed reframing, shared focus points, camera groups, and drawable paths (#1).
+- Anchor picture and captions to narration phrases and match PCM dialogue levels in web and video exports (#1).
+
 ## [0.1.5]
 
 ### Added

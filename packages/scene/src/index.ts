@@ -26,6 +26,23 @@ const transition = z.strictObject({
   easing: easing.optional(),
 })
 const time = z.union([duration, z.string().regex(/^[\w-]+(?:\s+[+-]\s+\d+(?:\.\d+)?(?:ms|s))?$/)])
+export const normalizedPoint = z.strictObject({ x: unit, y: unit })
+export const cropFields = { x: unit, y: unit, width: unit.positive(), height: unit.positive() }
+export const cropFits = ({ x, y, width, height }: z.infer<z.ZodObject<typeof cropFields>>) =>
+  x + width <= 1.000001 && y + height <= 1.000001
+const reframe = z
+  .strictObject({ ...cropFields, at: duration, easing: easing.optional() })
+  .refine(cropFits, 'Crop must fit within the source frame')
+const shot = z.strictObject({
+  start: time.optional(),
+  duration: positiveDuration.optional(),
+  markers: file.regex(/\.json$/i).optional(),
+  reframes: z.array(reframe).min(1).optional(),
+})
+export const stroke = z.strictObject({
+  points: z.array(normalizedPoint).min(2).max(256),
+  width: z.number().positive(),
+})
 const locator = {
   role: z.string().optional(),
   name: z.string().optional(),
@@ -57,12 +74,17 @@ const styles = {
 }
 const overlay = z
   .strictObject({
-    kind: z.enum(['text', 'caption', 'image', 'video']),
+    kind: z.enum(['text', 'caption', 'image', 'video', 'path']),
+    id: identifier.optional(),
+    group: identifier.optional(),
     text: z.string().optional(),
     asset: file.optional(),
     start: time,
     duration: positiveDuration,
     animation: z.array(motion).min(1).optional(),
+    shot: shot.optional(),
+    stroke: stroke.optional(),
+    focus: z.strictObject({ anchor: identifier, point: normalizedPoint.optional() }).optional(),
     fadeIn: duration.optional(),
     fadeOut: duration.optional(),
     opacity: z.number().min(0).max(1).optional(),
@@ -72,7 +94,23 @@ const overlay = z
     height: z.number().positive().optional(),
     ...styles,
   })
-  .refine((o) => (['image', 'video'].includes(o.kind) ? !!o.asset : !!o.text), 'Layer requires text or asset')
+  .refine((o) => {
+    if (o.kind === 'path') return !!o.stroke && !o.asset
+    return !o.stroke && (['image', 'video'].includes(o.kind) ? !!o.asset : !!o.text)
+  }, 'Layer requires the matching text, asset or path stroke')
+  .refine(({ kind, shot }) => !shot || kind === 'video', 'Only video layers can define a shot')
+  .refine(
+    ({ shot, duration }) =>
+      shot?.reframes?.every(
+        (frame, i, frames) =>
+          ms(frame.at) <= ms(duration) &&
+          (i === 0 ? ms(frame.at) === 0 : ms(frame.at) > ms(frames[i - 1].at)),
+      ) ?? true,
+    {
+      path: ['shot', 'reframes'],
+      message: 'Reframes must start at zero, increase and fit the layer duration',
+    },
+  )
   .refine(
     ({ animation, duration }) =>
       animation?.every(
@@ -162,17 +200,68 @@ const pace = z.strictObject({
 })
 const captionText = z.string().trim().min(1).max(4000)
 const cue = { start: time, duration: positiveDuration }
+export const storyStatus = z.enum(['demonstrated', 'illustrative', 'rollout-dependent'])
+const voiceEdit = {
+  id: identifier.optional(),
+  phrases: z
+    .array(
+      z.strictObject({
+        id: identifier,
+        at: duration,
+        duration: positiveDuration,
+        text: captionText,
+      }),
+    )
+    .min(1)
+    .optional(),
+}
 const narrationCue = z.union([
-  z.strictObject({ ...cue, asset: file.regex(/\.(wav|mp3|m4a)$/i) }),
-  z.strictObject({ ...cue, voice: identifier, text: captionText, speech: captionText.optional() }),
+  z.strictObject({ ...cue, ...voiceEdit, asset: file.regex(/\.(wav|mp3|m4a)$/i) }),
+  z.strictObject({
+    ...cue,
+    ...voiceEdit,
+    voice: identifier,
+    text: captionText,
+    speech: captionText.optional(),
+  }),
 ])
 const presentation = {
   version: v,
   id: identifier,
   title: file.optional(),
   theme: identifier.optional(),
+  beats: z
+    .array(
+      z.strictObject({
+        id: identifier,
+        at: duration,
+        status: storyStatus,
+        claim: captionText,
+        evidence: captionText,
+      }),
+    )
+    .default([]),
+  focusPoints: z
+    .record(
+      identifier,
+      z.strictObject({
+        x: z.number().min(0).max(1920),
+        y: z.number().min(0).max(1080),
+      }),
+    )
+    .default({}),
+  cameras: z
+    .record(
+      identifier,
+      z.strictObject({
+        start: time,
+        animation: z.array(motion.pick({ at: true, x: true, y: true, scale: true, easing: true })).min(1),
+      }),
+    )
+    .default({}),
   overlays: z.array(overlay).default([]),
   narration: z.array(narrationCue).default([]),
+  dialogueLevel: z.number().min(-36).max(-12).optional(),
   captions: z.array(z.strictObject({ ...cue, text: captionText })).default([]),
   chapters: z.array(z.strictObject({ title: file, start: time })).default([]),
 }
@@ -257,25 +346,49 @@ export interface CompositionPlan extends PlanBase {
 export type Plan = CapturePlan | CompositionPlan
 export function checkAnchors(scene: Scene) {
   const ids = new Set<string>(['start', 'end'])
-  for (const [i, step] of (scene.mode === 'composition' ? [] : scene.steps).entries()) {
-    const id = step.id ?? 'step-' + (i + 1)
-    if (ids.has(id)) throw Error('Duplicate or reserved anchor ' + id)
+  function register(id: string) {
+    if (ids.has(id) || duration.safeParse(id).success) throw Error('Duplicate or reserved anchor ' + id)
     ids.add(id)
+  }
+  for (const [i, step] of (scene.mode === 'composition' ? [] : scene.steps).entries()) {
+    register(step.id ?? 'step-' + (i + 1))
+  }
+  const check = (t: number | string) => {
+    if (typeof t === 'string' && !duration.safeParse(t).success && !ids.has(t.split(/\s/)[0]))
+      throw Error('Undefined anchor ' + t)
+  }
+  if (scene.mode !== 'composition') {
+    for (const hold of scene.holds) check(hold.start)
+    if (scene.trim) {
+      check(scene.trim.start)
+      check(scene.trim.end)
+    }
+    for (const layout of scene.layouts) check(layout.start)
+  }
+  for (const beat of scene.beats) register(beat.id)
+  if (scene.mode === 'composition') for (const layout of scene.layouts) check(layout.start)
+  for (const cue of scene.narration) check(cue.start)
+  for (const cue of scene.narration) {
+    if (cue.id) register(cue.id)
+    for (const phrase of cue.phrases ?? []) register(phrase.id)
   }
   const times = [
     ...scene.overlays,
-    ...scene.layouts,
     ...scene.chapters,
-    ...scene.narration,
     ...scene.captions,
+    ...Object.values(scene.cameras),
   ].map((cue) => cue.start)
-  if (scene.mode !== 'composition') {
-    times.push(...scene.holds.map((hold) => hold.start))
-    if (scene.trim) times.push(scene.trim.start, scene.trim.end)
-  }
-  for (const t of times) {
-    if (typeof t === 'string' && !duration.safeParse(t).success && !ids.has(t.split(/\s/)[0]))
-      throw Error('Undefined anchor ' + t)
+  times.forEach(check)
+  const layers = new Set<string>()
+  for (const layer of scene.overlays) {
+    if (layer.id) {
+      if (layers.has(layer.id)) throw Error('Duplicate layer ' + layer.id)
+      layers.add(layer.id)
+    }
+    const focus = layer.focus?.anchor
+    if (focus && !Object.hasOwn(scene.focusPoints, focus)) throw Error('Undefined focus point ' + focus)
+    if (layer.group && !Object.hasOwn(scene.cameras, layer.group))
+      throw Error('Undefined camera group ' + layer.group)
   }
 }
 export const scenePlugin = service('scene', [], () => ({ schemas, checkAnchors }))

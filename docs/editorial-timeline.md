@@ -1,0 +1,135 @@
+# Edit an explainer on one timeline
+
+A composition scene can cut between live browser recordings and diagrams on
+the same canvas. Keep the original recording intact and save approved source
+excerpts with any action markers you want to use in the edit. The embedded
+player and video renderer use the same picture timeline.
+
+## Record the story and the evidence
+
+Add named `beats` at absolute presentation times. Each records a claim, the
+evidence supporting it and its status. The available statuses are
+`demonstrated`, `illustrative` and `rollout-dependent`. The archive and
+`demogen composition inspect` expose this metadata. The player does not
+display it unless you add a visible label or chapter. An overlaid shot, a
+chapter, or an audio cue can start on a beat or at an offset from it.
+
+## Compose shots from the same recording
+
+~~~yaml
+version: 1
+id: verify-and-explain
+mode: composition
+duration: 11s
+background: "#10252A"
+beats:
+  - id: verify
+    at: 0
+    status: demonstrated
+    claim: Inspect a verified release
+    evidence: Recorded release details from the public catalog
+focusPoints:
+  release-badge: {x: 640, y: 360}
+overlays:
+  - id: recorded-release
+    kind: video
+    asset: assets/release.webm
+    start: verify
+    duration: 4s
+    width: 1920
+    height: 1080
+    focus: {anchor: release-badge, point: {x: 0.333333, y: 0.333333}}
+    shot:
+      markers: assets/release-markers.json
+      start: "open-details - 300ms"
+      duration: 2s
+      reframes:
+        - {at: 0, x: 0, y: 0, width: 1, height: 1}
+        - {at: 900ms, x: 0.2, y: 0.1, width: 0.6, height: 0.6, easing: ease-out}
+  - id: diagram-badge
+    kind: text
+    text: "0.1.0"
+    start: 4s
+    duration: 5s
+    width: 270
+    height: 110
+    focus: {anchor: release-badge}
+    animation:
+      - {at: 600ms, x: 0}
+      - {at: 2s, x: 510, easing: ease-in-out}
+  - id: release-route
+    kind: path
+    color: "#9FE5BC"
+    x: 640
+    y: 380
+    width: 500
+    height: 144
+    start: 5s
+    duration: 4s
+    stroke:
+      width: 5
+      points: [{x: 0, y: 0.4}, {x: 0.4, y: 0.4}, {x: 1, y: 1}]
+    animation:
+      - {at: 0, reveal: 0}
+      - {at: 1s, reveal: 1, easing: ease-in-out}
+~~~
+
+The shot starts in media time. Use a numeric offset, or supply a JSON
+sidecar with `duration` in milliseconds and `events` containing
+`id`, `action`, `start`, and `end`. A capture's `result.json` can serve as
+the sidecar for an untrimmed recording. When making an excerpt, rebase the
+events to the excerpt. Sidecar data is read at build time and stays outside
+the archive. The shot plays from its source start for the specified source
+duration and then holds its final frame while the layer is visible.
+
+A reframe describes a normalized source rectangle. The first rectangle
+starts at zero and the following rectangles are interpolated at layer
+time. Demogen fills the output rectangle with a centered, aspect-preserving
+crop. A focus point positions a normalized point in a layer on a named
+canvas coordinate. It replaces the layer's explicit x and y. Path points
+are normalized within their layer and reveal follows the length of the
+path. Use a unique optional `id` for each independently animated layer.
+
+Put related layers in a shared camera group to move through a diagram
+without moving the objects relative to each other. Give each layer
+`group: map` and define the matching camera. Its position and scale are
+relative to the canvas center and compose with each layer's own motion.
+
+~~~yaml
+cameras:
+  map:
+    start: 4s
+    animation:
+      - {at: 0, scale: 1}
+      - {at: 2s, x: -220, scale: 1.3, easing: ease-in-out}
+~~~
+
+Trim and crop are editorial tools. Put only approved imagery in the
+referenced sources because archives and exports include the source assets.
+
+## Edit from the voice
+
+Picture and voice have independent starts, so a spoken line can lead into
+the next shot. A narration cue can have an `id` and named `phrases`. Give
+each phrase a relative `at`, a `duration`, and its caption `text`.
+Anchoring a picture layer or chapter to the phrase keeps it attached when
+the narration moves. For a generated cue, phrase captions take the place
+of the default full-cue caption. Leave room for the actual spoken duration.
+
+~~~yaml
+narration:
+  - id: explanation
+    start: "verify + 2s"
+    duration: 4s
+    voice: narrator
+    text: "The team decides when to use this version."
+    phrases:
+      - {id: adoption, at: 0, duration: 2s, text: "The team decides when to use this version."}
+dialogueLevel: -21
+~~~
+
+With `dialogueLevel`, Demogen measures active speech windows in 16-bit PCM
+WAV narration and matches their approximate RMS level in dBFS with a peak
+limit. The packaged waveforms carry the adjusted gain to the web player
+and video exports. Omit this field to preserve the input levels and to
+use MP3 or M4A narration as-is.

@@ -181,3 +181,112 @@ it('compiles imported audio and soft captions on the retimed clock', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('aligns a source action, picture cut, diagram focus and phrase on separate clocks', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demogen-editorial-'))
+  try {
+    const root = init(dir)
+    writeFileSync(join(root, 'assets/release.webm'), 'fixture source')
+    writeFileSync(
+      join(root, 'assets/markers.json'),
+      JSON.stringify({
+        duration: 4000,
+        events: [{ id: 'verified', action: 'click', start: 1800, end: 2000 }],
+      }),
+    )
+    writeFileSync(join(root, 'assets/line.mp3'), 'fixture dialogue')
+    const config = {
+      version: 1,
+      mode: 'composition',
+      id: 'edit',
+      duration: '5s',
+      beats: [
+        {
+          id: 'release',
+          at: '1s',
+          status: 'demonstrated',
+          claim: 'A fixed version',
+          evidence: 'Recorded release',
+        },
+      ],
+      focusPoints: { badge: { x: 600, y: 300 } },
+      cameras: { diagram: { start: 'move', animation: [{ at: 0 }, { at: 500, scale: 1.2, x: -60 }] } },
+      narration: [
+        {
+          id: 'read',
+          start: 'release - 500ms',
+          duration: '2s',
+          asset: 'assets/line.mp3',
+          phrases: [{ id: 'move', at: '1s', duration: '500ms', text: 'Take it with you.' }],
+        },
+      ],
+      overlays: [
+        {
+          id: 'recorded',
+          kind: 'video',
+          start: 'release',
+          duration: '2s',
+          asset: 'assets/release.webm',
+          width: 400,
+          height: 200,
+          focus: { anchor: 'badge' },
+          shot: {
+            start: 'verified + 200ms',
+            duration: '600ms',
+            markers: 'assets/markers.json',
+            reframes: [{ at: 0, x: 0, y: 0, width: 0.5, height: 0.4 }],
+          },
+        },
+        {
+          id: 'route',
+          group: 'diagram',
+          kind: 'path',
+          start: 'move',
+          duration: '1s',
+          stroke: {
+            points: [
+              { x: 0, y: 0.5 },
+              { x: 1, y: 0.5 },
+            ],
+            width: 6,
+          },
+        },
+      ],
+    }
+    const scene = join(root, 'scenes/edit.yaml')
+    writeFileSync(scene, JSON.stringify(config))
+    const c = compile(load(root, 'edit'))
+    expect(c.beats).toEqual([
+      {
+        id: 'release',
+        time: 1000,
+        status: 'demonstrated',
+        claim: 'A fixed version',
+        evidence: 'Recorded release',
+      },
+    ])
+    expect(c.layers[0]).toMatchObject({ start: 1000, x: 400, y: 200, shot: { start: 2000, duration: 600 } })
+    expect(c.layers[1]).toMatchObject({ id: 'route', start: 1500, kind: 'path' })
+    expect(c.cameras?.diagram).toMatchObject({
+      start: 1500,
+      animation: [{ at: 0 }, { at: 500, scale: 1.2, x: -60 }],
+    })
+    expect(c.captions).toEqual([{ start: 1500, duration: 500, text: 'Take it with you.' }])
+    expect(Object.values(c.assets)).toHaveLength(2)
+    expect(extract(JSON.stringify(c))).toEqual(c)
+    config.narration[0].start = 'release'
+    writeFileSync(scene, JSON.stringify(config))
+    const moved = compile(load(root, 'edit'))
+    expect(moved.layers[1].start).toBe(2000)
+    expect(moved.captions?.[0].start).toBe(2000)
+    expect(moved.layers[0].shot).toEqual(c.layers[0].shot)
+    config.overlays[0].shot!.start = 'verified + 2s'
+    writeFileSync(scene, JSON.stringify(config))
+    expect(() => compile(load(root, 'edit'))).toThrow(/outside its source footage/)
+    config.narration[0].phrases[0].duration = '3s'
+    writeFileSync(scene, JSON.stringify(config))
+    expect(() => compile(load(root, 'edit'))).toThrow(/Narration phrase cue extends/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -41,14 +41,13 @@ function settings(plan: Plan, cue: SpeechCue) {
   return { profile, text, fingerprint }
 }
 
-export function voiceDuration(path: string) {
-  const bytes = readFileSync(path)
+function pcm(bytes: Buffer) {
   const tag = (start: number) => bytes.toString('ascii', start, start + 4)
   if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw Error('Voice provider must produce a PCM WAV')
   let frames = 0
   let samplesPerSec = 0
   let bytesPerFrame = 0
-  let dataSize = 0
+  const samples = []
   for (let pos = 12; pos + 8 <= bytes.length; ) {
     const chunk = tag(pos)
     const size = bytes.readUInt32LE(pos + 4)
@@ -68,12 +67,57 @@ export function voiceDuration(path: string) {
       )
         throw Error('Voice provider must produce 16-bit mono or stereo PCM WAV')
     }
-    if (chunk === 'data') dataSize += size
+    if (chunk === 'data') samples.push(bytes.subarray(data, data + size))
     pos = data + size + (size % 2)
   }
-  if (bytesPerFrame) frames = dataSize / bytesPerFrame
+  if (bytesPerFrame && samples.every((block) => block.length % bytesPerFrame === 0))
+    frames = samples.reduce((sum, block) => sum + block.length, 0) / bytesPerFrame
   if (!samplesPerSec || !Number.isInteger(frames) || !frames) throw Error('Empty or invalid narration WAV')
-  return (frames * 1000) / samplesPerSec
+  return { samples, samplesPerSec, bytesPerFrame, duration: (frames * 1000) / samplesPerSec }
+}
+
+export function voiceDuration(path: string) {
+  return pcm(readFileSync(path)).duration
+}
+
+export function matchDialogue(input: Buffer, duration: number, target: number) {
+  const output = Buffer.from(input)
+  const { samples, samplesPerSec, bytesPerFrame } = pcm(output)
+  const windowSize = (Math.round(samplesPerSec / 20) * bytesPerFrame) / 2
+  const limit = (Math.round((samplesPerSec * duration) / 1000) * bytesPerFrame) / 2
+  const windows: { power: number; count: number }[] = []
+  let power = 0
+  let count = 0
+  let cursor = 0
+  let peak = 0
+  function finishWindow() {
+    if (count) windows.push({ power, count })
+    count = power = 0
+  }
+  for (const block of samples) {
+    for (let offset = 0; offset < block.length; offset += 2) {
+      const value = block.readInt16LE(offset) / 32768
+      peak = Math.max(peak, Math.abs(value))
+      if (cursor++ >= limit) continue
+      power += value ** 2
+      if (++count === windowSize) finishWindow()
+    }
+  }
+  finishWindow()
+  const gate = Math.max(
+    10 ** (-45 / 10),
+    windows.reduce((max, w) => Math.max(max, w.power / w.count), 0) / 100,
+  )
+  const active = windows.filter((window) => window.power / window.count >= gate)
+  if (!active.length) return output
+  const rms = Math.sqrt(
+    active.reduce((sum, w) => sum + w.power, 0) / active.reduce((sum, w) => sum + w.count, 0),
+  )
+  const gain = Math.min(10 ** (target / 20) / rms, 10 ** (-1 / 20) / peak, 10 ** (24 / 20))
+  for (const block of samples)
+    for (let offset = 0; offset < block.length; offset += 2)
+      block.writeInt16LE(Math.round(gain * block.readInt16LE(offset)), offset)
+  return output
 }
 
 function fit(path: string, cue: SpeechCue) {
