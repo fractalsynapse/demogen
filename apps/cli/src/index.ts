@@ -180,6 +180,7 @@ function workflow(namespace: string) {
             id,
             duration: c.duration,
             chapters: c.chapters,
+            ...(c.beats ? { beats: c.beats } : {}),
             events: c.events,
             ...(c.narration ? { narration: c.narration } : {}),
             ...(c.captions ? { captions: c.captions } : {}),

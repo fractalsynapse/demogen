@@ -1,6 +1,6 @@
 # Demogen
 
-Demogen records repeatable browser demonstrations from YAML. A Cordis CLI directs headed Chromium on a private Linux desktop. The recording includes the pointer, browser frame, native menus and file dialogs. Edit captions, chapters, holds, fades and overlays after recording, then play the result offline or render a silent video.
+Demogen builds browser demonstrations and narrated or silent explainers from YAML. A Cordis CLI directs headed Chromium on a private Linux desktop. The recording includes the pointer, browser frame, native menus and file dialogs. Edit footage, diagrams, narration and captions on a shared timeline, then play the result offline or render a video.
 
 **Pre-release** · [Qualification evidence](docs/checklist.md) · [Design decisions](docs/decisions.md) · [Platfolio acceptance](docs/platfolio.md)
 
@@ -9,7 +9,7 @@ Demogen records repeatable browser demonstrations from YAML. A Cordis CLI direct
 Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. For a published release, install `@fractalsynapse/demogen` and pull its matching `ghcr.io/fractalsynapse/demogen` image.
 
 ```sh
-npm install --global @fractalsynapse/demogen@0.1.5
+npm install --global @fractalsynapse/demogen@0.1.6
 demogen runtime install
 demogen --version
 ```
@@ -25,14 +25,14 @@ docker build -f containers/Dockerfile -t demogen:dev .
 export DEMOGEN_IMAGE=demogen:dev
 mkdir -p "$HOME/.local/share/demogen"
 (cd apps/cli && npm pack --pack-destination "$HOME/.local/share/demogen")
-npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.5.tgz"
+npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.6.tgz"
 export PATH="$HOME/.local/share/demogen/node_modules/.bin:$PATH"
 demogen runtime inspect
 ```
 
 ## CI and releases
 
-[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.5`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
+[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.6`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
 
 ## Record a demo
 
@@ -87,6 +87,16 @@ JavaScript and hosted player as a captured workflow.
 Scene compilation and web exports run on the host. MP4 and WebM encoding use
 the matching renderer image. See [composition-only scenes and motion](docs/composition-scenes.md)
 for a complete example with SVG assets, keyframes and backdrop transitions.
+
+## Edit browser footage and diagrams together
+
+Use named story beats to connect a claim to its evidence. Trim and reframe
+recorded clips in the scene, and align shots and diagram layers to the same
+focus point. Picture cuts can follow narration phrase markers while captions
+move with the voice. Attach connectors to moving layers and animate a
+badge along the same path. Coordinate several layers at a chapter boundary
+with [named poses and chapter transitions](docs/editorial-timeline.md#carry-a-drawing-through-several-chapters).
+See the [editorial timeline guide](docs/editorial-timeline.md).
 
 ## Add narration and selectable captions
 

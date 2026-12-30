@@ -181,3 +181,276 @@ it('compiles imported audio and soft captions on the retimed clock', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('aligns a source action, picture cut, diagram focus and phrase on separate clocks', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demogen-editorial-'))
+  try {
+    const root = init(dir)
+    writeFileSync(join(root, 'assets/release.webm'), 'fixture source')
+    writeFileSync(
+      join(root, 'assets/markers.json'),
+      JSON.stringify({
+        duration: 4000,
+        events: [{ id: 'verified', action: 'click', start: 1800, end: 2000 }],
+      }),
+    )
+    writeFileSync(join(root, 'assets/line.mp3'), 'fixture dialogue')
+    const config = {
+      version: 1,
+      mode: 'composition',
+      id: 'edit',
+      duration: '5s',
+      beats: [
+        {
+          id: 'release',
+          at: '1s',
+          status: 'demonstrated',
+          claim: 'A fixed version',
+          evidence: 'Recorded release',
+        },
+      ],
+      focusPoints: { badge: { x: 600, y: 300 } },
+      cameras: { diagram: { start: 'move', animation: [{ at: 0 }, { at: 500, scale: 1.2, x: -60 }] } },
+      narration: [
+        {
+          id: 'read',
+          start: 'release - 500ms',
+          duration: '2s',
+          asset: 'assets/line.mp3',
+          phrases: [{ id: 'move', at: '1s', duration: '500ms', text: 'Take it with you.' }],
+        },
+      ],
+      overlays: [
+        {
+          id: 'recorded',
+          kind: 'video',
+          start: 'release',
+          duration: '2s',
+          asset: 'assets/release.webm',
+          width: 400,
+          height: 200,
+          focus: { anchor: 'badge' },
+          shot: {
+            start: 'verified + 200ms',
+            duration: '600ms',
+            markers: 'assets/markers.json',
+            reframes: [{ at: 0, x: 0, y: 0, width: 0.5, height: 0.4 }],
+          },
+        },
+        {
+          id: 'route',
+          group: 'diagram',
+          kind: 'path',
+          start: 'move',
+          duration: '1s',
+          stroke: {
+            points: [
+              { x: 0, y: 0.5 },
+              { x: 1, y: 0.5 },
+            ],
+            width: 6,
+          },
+        },
+      ],
+    }
+    const scene = join(root, 'scenes/edit.yaml')
+    writeFileSync(scene, JSON.stringify(config))
+    const c = compile(load(root, 'edit'))
+    expect(c.beats).toEqual([
+      {
+        id: 'release',
+        time: 1000,
+        status: 'demonstrated',
+        claim: 'A fixed version',
+        evidence: 'Recorded release',
+      },
+    ])
+    expect(c.layers[0]).toMatchObject({ start: 1000, x: 400, y: 200, shot: { start: 2000, duration: 600 } })
+    expect(c.layers[1]).toMatchObject({ id: 'route', start: 1500, kind: 'path' })
+    expect(c.cameras?.diagram).toMatchObject({
+      start: 1500,
+      animation: [{ at: 0 }, { at: 500, scale: 1.2, x: -60 }],
+    })
+    expect(c.captions).toEqual([{ start: 1500, duration: 500, text: 'Take it with you.' }])
+    expect(Object.values(c.assets)).toHaveLength(2)
+    expect(extract(JSON.stringify(c))).toEqual(c)
+    config.narration[0].start = 'release'
+    writeFileSync(scene, JSON.stringify(config))
+    const moved = compile(load(root, 'edit'))
+    expect(moved.layers[1].start).toBe(2000)
+    expect(moved.captions?.[0].start).toBe(2000)
+    expect(moved.layers[0].shot).toEqual(c.layers[0].shot)
+    config.overlays[0].shot!.start = 'verified + 2s'
+    writeFileSync(scene, JSON.stringify(config))
+    expect(() => compile(load(root, 'edit'))).toThrow(/outside its source footage/)
+    config.narration[0].phrases[0].duration = '3s'
+    writeFileSync(scene, JSON.stringify(config))
+    expect(() => compile(load(root, 'edit'))).toThrow(/Narration phrase cue extends/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('compiles coordinated motion against a named arrival and rejects broken links', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demogen-coordinated-'))
+  try {
+    const root = init(dir)
+    const scene = join(root, 'scenes/journey.yaml')
+    const overlays = [
+      { id: 'hub', kind: 'text', text: 'Hub', start: 0, duration: 4000 },
+      { id: 'workspace', kind: 'text', text: 'Workspace', start: 0, duration: 4000 },
+      {
+        id: 'route',
+        kind: 'path',
+        start: 0,
+        duration: 4000,
+        stroke: {
+          width: 4,
+          points: [
+            { layer: 'hub', x: 1, y: 0.5 },
+            { layer: 'workspace', x: 0, y: 0.5 },
+          ],
+        },
+      },
+      {
+        id: 'badge',
+        kind: 'text',
+        text: '0.1.0',
+        start: 500,
+        duration: 3500,
+        follow: {
+          path: 'route',
+          keyframes: [
+            { at: 1000, progress: 0 },
+            { at: 'arrived', progress: 1 },
+          ],
+        },
+      },
+    ]
+    writeFileSync(
+      scene,
+      JSON.stringify({
+        version: 1,
+        id: 'journey',
+        mode: 'composition',
+        duration: 4000,
+        overlays,
+        beats: [
+          { id: 'arrived', at: 3000, status: 'illustrative', claim: 'Version arrives', evidence: 'Diagram' },
+        ],
+      }),
+    )
+    const composition = compile(load(root, 'journey'))
+    expect(composition.layers[3].follow?.keyframes).toEqual([
+      { at: 500, progress: 0, easing: 'linear' },
+      { at: 2500, progress: 1, easing: 'linear' },
+    ])
+    expect(extract(JSON.stringify(composition))).toEqual(composition)
+    composition.layers[2].stroke!.points[1].layer = 'badge'
+    expect(() => extract(JSON.stringify(composition))).toThrow(/Invalid connector port badge/)
+    composition.layers[2].stroke!.points[1].layer = 'workspace'
+    composition.layers[3].follow!.path = 'missing'
+    expect(() => extract(JSON.stringify(composition))).toThrow(/Invalid follow path missing/)
+    composition.layers[3].follow!.path = 'route'
+    composition.layers[3].follow!.keyframes[1].at = 500
+    expect(() => extract(JSON.stringify(composition))).toThrow(/Follow keyframes must increase/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('keeps registered elements on one timeline as chapters change their poses', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demogen-handoff-'))
+  try {
+    const root = init(dir)
+    const file = join(root, 'scenes/handoff.yaml')
+    writeFileSync(
+      file,
+      `
+version: 1
+id: handoff
+mode: composition
+duration: 7s
+beats:
+  - {id: workspace, at: 2s, status: illustrative, claim: "Compose a workspace", evidence: "Diagram"}
+chapters:
+  - title: Compare
+    start: 4s
+    transitions:
+      - {duration: 1s, poses: {release: docked}}
+  - title: Workspace
+    start: workspace
+    transitions:
+      - start: workspace - 500ms
+        duration: 1s
+        poses: {release: workbench, drawing: visible}
+  - title: Return
+    start: 5s
+    transitions:
+      - {duration: 1s, easing: linear, poses: {release: docked}}
+overlays:
+  - id: release
+    kind: text
+    text: "0.1.0"
+    start: 1s
+    duration: 6s
+    x: 300
+    poses:
+      docked: {x: 15, scale: 0.8}
+      workbench: {x: 600, y: 80}
+    initialPose: docked
+  - id: drawing
+    kind: text
+    text: Workspace
+    start: 0
+    duration: 7s
+    poses:
+      hidden: {opacity: 0}
+      visible: {}
+    initialPose: hidden
+`,
+    )
+    const plan = load(root, 'handoff')
+    const c = compile(plan)
+    expect(c.chapters.map(({ time }) => time)).toEqual([2000, 4000, 5000])
+    expect(c.layers.map(({ id }) => id)).toEqual(['release', 'drawing'])
+    expect(c.layers[0].x).toBe(300)
+    expect(c.layers[0].animation?.map(({ at, x, y, scale, easing }) => [at, x, y, scale, easing])).toEqual([
+      [0, 15, 0, 0.8, 'linear'],
+      [500, 15, 0, 0.8, 'linear'],
+      [1500, 600, 80, 1, 'ease-in-out'],
+      [3000, 600, 80, 1, 'ease-in-out'],
+      [4000, 15, 0, 0.8, 'ease-in-out'],
+      [5000, 15, 0, 0.8, 'linear'],
+    ])
+    expect(c.layers[1].animation?.map(({ at, opacity }) => [at, opacity])).toEqual([
+      [0, 0],
+      [1500, 0],
+      [2500, 1],
+    ])
+    expect(extract(JSON.stringify(c))).toEqual(c)
+    const move = plan.scene.chapters[1].transitions![0]
+    move.start = 700
+    expect(() => compile(plan)).toThrow(/Workspace.*release.*layer lifetime/)
+    move.start = 3500
+    expect(() => compile(plan)).toThrow(/Overlapping transition.*Compare.*release/)
+    move.start = 6500
+    expect(() => compile(plan)).toThrow(/Workspace.*release.*layer lifetime/)
+
+    plan.scene.chapters = [
+      {
+        title: 'Adjacent fractional windows',
+        start: 1000.1,
+        transitions: [
+          { duration: 0.2, poses: { release: 'workbench' } },
+          { start: 1000.3, duration: 10, poses: { release: 'docked' } },
+        ],
+      },
+    ]
+    const adjacent = compile(plan).layers[0].animation!
+    expect(adjacent).toHaveLength(4)
+    expect(adjacent[3].at).toBeCloseTo(10.3)
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+})
