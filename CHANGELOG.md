@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.7]
+
 ### Added
 
 - Generate narration locally with the CPU-only Qwen3-TTS Cordis provider. Use a designed voice, built-in speaker, or WAV reference (#1).
