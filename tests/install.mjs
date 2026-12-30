@@ -32,7 +32,9 @@ try {
   assert.equal(run('--version').trim(), JSON.parse(readFileSync('apps/cli/package.json', 'utf8')).version)
   run('project', 'init')
   assert.deepEqual(JSON.parse(run('project', 'validate', '--json')), ['welcome'])
-  assert.ok(existsSync(join(cwd, 'node_modules/@fractalsynapse/demogen/dist/scene.schema.json')))
+  for (const installedFile of ['scene.schema.json', 'voice.schema.json', 'qwen3-tts.py']) {
+    assert.ok(existsSync(join(cwd, 'node_modules/@fractalsynapse/demogen/dist', installedFile)))
+  }
   assert.throws(() => run('scene', 'validate', 'missing'))
   const project = join(cwd, 'art')
   const scene = join(project, '.demogen/scenes')

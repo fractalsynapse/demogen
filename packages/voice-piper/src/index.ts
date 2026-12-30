@@ -9,6 +9,7 @@ const exec = promisify(execFile)
 
 const piper: VoiceProvider = {
   async synthesize(profile, text, output, signal) {
+    if (!('speed' in profile)) throw Error('Expected a Piper voice profile')
     const directory = process.env.DEMOGEN_PIPER_MODELS
     if (!directory) throw Error('Set DEMOGEN_PIPER_MODELS to the directory containing Piper voice models')
     const model = resolve(directory, profile.model + '.onnx')

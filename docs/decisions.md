@@ -94,3 +94,13 @@ values for omitted properties. Shared motion owns the animation for that
 layer. Use layer fades and path following alongside it. Reject unknown
 targets and poses, overlaps on one layer, and windows outside a layer's
 visible lifetime.
+
+## Qwen3-TTS generation
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), register a local
+Qwen3-TTS provider through the host Cordis assembly. The CLI ships a small
+Python worker. The operator provisions Python, CPU PyTorch, Qwen3-TTS and
+model weights separately. Generation is offline and CPU-only. Existing
+archives and the browser player consume PCM without the synthesizer.
+Include the contents of any reference recording in the narration cache
+identity so replacing a take invalidates generated speech.

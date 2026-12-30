@@ -69,10 +69,10 @@ export function load(root: string, name: string, environment?: string): Plan {
   const scene = read(root, 'scene', name)
   if (scene.id !== name) throw Error('Scene id must match filename ' + name)
   const scenePath = join(root, 'scenes', name + '.yaml')
-  function failure(message: string, token: string): never {
-    const lines = readFileSync(scenePath, 'utf8').split('\n')
+  function failure(message: string, token: string, source = scenePath): never {
+    const lines = readFileSync(source, 'utf8').split('\n')
     const i = lines.findIndex((line) => line.includes(token))
-    throw Error(scenePath + ':' + (i + 1) + ':' + (1 + (lines[i]?.indexOf(token) ?? 0)) + ' ' + message)
+    throw Error(source + ':' + (i + 1) + ':' + (1 + (lines[i]?.indexOf(token) ?? 0)) + ' ' + message)
   }
   try {
     checkAnchors(scene)
@@ -83,8 +83,8 @@ export function load(root: string, name: string, environment?: string): Plan {
   const themeName = scene.theme ?? project.theme
   const theme = themeName ? read(root, 'theme', themeName) : undefined
   const assets: Record<string, string> = Object.create(null)
-  function asset(file: string) {
-    if (!existsSync(resolve(root, file))) failure('Missing asset ' + file, file)
+  function asset(file: string, source = scenePath) {
+    if (!existsSync(resolve(root, file))) failure('Missing asset ' + file, file, source)
     const path = realpathSync(resolve(root, file))
     if (
       relative(realpathSync(root), path).startsWith('..') ||
@@ -92,7 +92,7 @@ export function load(root: string, name: string, environment?: string): Plan {
       !/^(assets|fixtures)\//.test(file) ||
       file.includes('..')
     )
-      throw Error('Expected file in assets/ or fixtures/')
+      failure('Expected file in assets/ or fixtures/', file, source)
     assets[file] = path
     return hash(readFileSync(path))
   }
@@ -112,7 +112,11 @@ export function load(root: string, name: string, environment?: string): Plan {
           return []
         }),
       ),
-    ].map((id) => [id, read(root, 'voice', id)]),
+    ].map((id) => {
+      const profile = read(root, 'voice', id)
+      if ('reference' in profile) asset(profile.reference.asset, join(root, 'voices', `${id}.yaml`))
+      return [id, profile]
+    }),
   )
   const speech = Object.keys(voices).length ? { voices } : {}
   if (scene.mode === 'composition') return { scene, theme, assets, root, ...speech }

@@ -5,7 +5,7 @@ start uses the same anchors and offsets as the visual timeline. Durations refer
 to presentation time. Narration slots cannot overlap. Captions are selectable
 and stay available in the silent video.
 
-## Generate a voice
+## Generate with Piper
 
 Install Piper TTS separately. The built-in Piper provider was verified with
 piper-tts 1.9.2. Put the voice model and its matching JSON configuration in a
@@ -69,6 +69,80 @@ video needs a matching Demogen runtime with narration support. The silent
 export uses the -silent suffix and omits the audio stream. Both variants
 embed captions and write a separate VTT file.
 
+## Generate with Qwen3-TTS
+
+The bundled Cordis provider runs on the host in a separate Python process.
+It loads a local checkpoint and writes PCM WAV. It uses CPU inference and
+works offline after model setup. We verified the provider with Python 3.12,
+PyTorch 2.8.0 CPU and qwen-tts 0.1.1. For a Linux CPU installation:
+
+~~~bash
+python3.12 -m venv /path/to/qwen-env
+/path/to/qwen-env/bin/python -m pip install \
+  --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+/path/to/qwen-env/bin/python -m pip install qwen-tts==0.1.1
+
+export DEMOGEN_QWEN_PYTHON=/path/to/qwen-env/bin/python
+export DEMOGEN_QWEN_MODELS=/path/to/qwen-models
+model=Qwen3-TTS-12Hz-1.7B-VoiceDesign
+/path/to/qwen-env/bin/hf download "Qwen/$model" --local-dir "$DEMOGEN_QWEN_MODELS/$model"
+~~~
+
+Use a profile such as .demogen/voices/narrator.yaml.
+
+~~~yaml
+version: 1
+provider: qwen3-tts
+model: Qwen3-TTS-12Hz-1.7B-VoiceDesign
+language: English
+seed: 42
+instructions: Warm, clear educational narration at a relaxed pace.
+~~~
+
+Use the same `demogen narration generate` and scene build commands as with
+Piper. Allow sufficient time in each narration slot for the generated clip.
+Qwen voice profiles use a model-specific instruction field or built-in
+speaker. They do not accept Piper's speed or numeric speaker settings.
+Language defaults to `Auto`. A seed helps reproduce a take on the same
+runtime and checkpoint. The provider starts one process per uncached cue and
+uses up to eight CPU threads by default. Set `DEMOGEN_QWEN_THREADS` to a
+positive integer to adjust that limit. A cue may take several minutes on a
+CPU. Generation times out after 30 minutes per cue.
+
+The CustomVoice checkpoints offer nine preset speakers. Set `speaker` to
+`Aiden` or `Ryan` for native English voices. The 1.7B CustomVoice
+checkpoint also accepts optional `instructions`.
+
+~~~yaml
+version: 1
+provider: qwen3-tts
+model: Qwen3-TTS-12Hz-0.6B-CustomVoice
+language: English
+speaker: Aiden
+~~~
+
+For a consistent voice based on a recording you can use, set the Base
+checkpoint and provide a short WAV with its matching transcript. Store the
+WAV under .demogen/assets or .demogen/fixtures. Editing the reference
+invalidates the cache. Only synthesized narration enters the composition
+unless you also use the reference as a presentation asset.
+
+~~~yaml
+version: 1
+provider: qwen3-tts
+model: Qwen3-TTS-12Hz-0.6B-Base
+language: English
+reference:
+  asset: assets/voice-reference.wav
+  text: This is the exact sentence spoken in the reference recording.
+~~~
+
+Download the checkpoint named by your profile using the model setup command
+above. See the [Qwen3-TTS project](https://github.com/QwenLM/Qwen3-TTS)
+for the full speaker catalog and model cards. Build and export from a cached
+take without Python or Qwen present. Use `--force` if replacing model
+weights in the same directory.
+
 ## Use an existing recording
 
 Put a WAV, MP3 or M4A file in the project's assets directory and schedule the
@@ -96,6 +170,6 @@ the caption on the same clock as the visual layers.
 Implement VoiceProvider from @demogen/narration and inject the voices service
 from a Cordis plugin. Register the provider with a Cordis effect that disposes
 the registration. The provider receives the selected profile, spoken text,
-an output path and a cancellation signal. Write 16-bit mono or stereo PCM
-WAV to the output path. Assemble the provider with the CLI preset to use its
-name in a voice profile.
+an output path, a cancellation signal and resolved project assets. Write
+16-bit mono or stereo PCM WAV to the output path. Assemble the provider with
+the CLI preset to use its name in a voice profile.

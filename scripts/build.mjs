@@ -35,6 +35,7 @@ if (existsSync('apps/cli/src/index.ts')) {
     target: 'es2022',
     minify: true,
   })
+  cpSync('packages/voice-qwen/src/qwen3-tts.py', cli + '/qwen3-tts.py')
   cpSync('LICENSE', 'apps/cli/LICENSE')
   await bundle('scripts/schemas.ts', 'scripts/dist/schemas.mjs')
   const { schemas } = await import('./dist/schemas.mjs')
