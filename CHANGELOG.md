@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.9]
+
+### Added
+
+- Expand the portable Demogen skill with video treatment options, production guides, a Platfolio case study, and a runnable animated handoff scene (#1).
+
 ## [0.1.8]
 
 ### Added
