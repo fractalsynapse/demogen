@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" width="480" height="240">
+  <path d="M10 13h412l40 40v157H10z" fill="#1c373a" stroke="#6a9b8a" stroke-width="2"/>
+  <path d="M422 13v40h40M10 87h452" fill="none" stroke="#517b70" stroke-width="2"/>
+  <text x="38" y="66" fill="#f1faf6" font-family="sans-serif" font-size="42" font-weight="700">Catalog</text>
+  <path d="M38 120h384M38 156h310M38 186h246" stroke="#517b70" stroke-width="3"/>
+  <path d="M46 120h146m72 0h216" stroke="#86d8af" stroke-width="4"/>
+  <circle cx="240" cy="120" r="9" fill="#86d8af"/>
+</svg>

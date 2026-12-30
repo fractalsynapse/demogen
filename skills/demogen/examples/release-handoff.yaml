@@ -1,0 +1,124 @@
+version: 1
+id: release-handoff
+mode: composition
+duration: 12s
+background: "#10252A"
+layouts:
+  - {start: 0, duration: 12s, background: "#10252A", asset: assets/release-handoff/grid.svg}
+beats:
+  - id: connect
+    at: 3s
+    status: illustrative
+    claim: A catalog release can travel to a workspace
+    evidence: Diagram of version selection
+  - id: arrival
+    at: 8s
+    status: illustrative
+    claim: The workspace receives the version the team selected
+    evidence: Diagram of a version handoff
+overlays:
+  - kind: text
+    text: "Who decides when a release runs?"
+    start: 0
+    duration: 3s
+    x: 96
+    y: 100
+    width: 1728
+    height: 145
+    align: left
+    size: 76
+    color: "#F1FAF6"
+    background: transparent
+    fadeOut: 250ms
+  - id: route
+    kind: path
+    start: 0
+    duration: 12s
+    color: "#86D8AF"
+    stroke:
+      width: 5
+      points:
+        - {layer: catalog, x: 1, y: 0.5}
+        - {layer: workspace, x: 0, y: 0.5}
+    animation:
+      - {at: 0, reveal: 0}
+      - {at: 3s, reveal: 0}
+      - {at: 3900ms, reveal: 1, easing: ease-in-out}
+  - id: catalog
+    kind: image
+    asset: assets/release-handoff/catalog.svg
+    start: 0
+    duration: 12s
+    x: 144
+    y: 360
+    width: 480
+    height: 240
+    initialPose: entering
+    poses:
+      entering: {x: 168, y: 2, opacity: 0.55, scale: 0.95}
+      opening: {x: 110, y: -36}
+      aligned: {}
+  - id: workspace
+    kind: image
+    asset: assets/release-handoff/workspace.svg
+    start: 0
+    duration: 12s
+    x: 1250
+    y: 360
+    width: 480
+    height: 240
+    initialPose: opening
+    poses:
+      opening: {x: -92, y: 70, opacity: 0.45}
+      aligned: {opacity: 0.78}
+      received: {x: 64}
+  - id: version-tag
+    kind: text
+    text: "v1.4"
+    start: 200ms
+    duration: 11800ms
+    width: 140
+    height: 72
+    size: 40
+    color: "#10252A"
+    background: "#B3EACD"
+    fadeIn: 200ms
+    follow:
+      path: route
+      keyframes:
+        - {at: 4500ms, progress: 0}
+        - {at: arrival, progress: 1, easing: ease-in-out}
+  - kind: text
+    text: Your team chooses when to adopt it.
+    start: arrival + 500ms
+    duration: 3.5s
+    x: 96
+    y: 690
+    width: 1728
+    height: 124
+    align: left
+    size: 64
+    color: "#F1FAF6"
+    background: transparent
+    fadeIn: 300ms
+chapters:
+  - title: Who decides?
+    start: 0
+    transitions:
+      - {duration: 750ms, easing: ease-out, poses: {catalog: opening}}
+  - title: Follow the release
+    start: connect
+    transitions:
+      - start: connect - 650ms
+        duration: 650ms
+        poses: {catalog: aligned, workspace: aligned}
+  - title: Choose when to adopt
+    start: arrival
+    transitions:
+      - duration: 450ms
+        easing: ease-out
+        poses: {workspace: received}
+captions:
+  - {start: 750ms, duration: 2250ms, text: A catalog and a workspace serve different roles.}
+  - {start: 3300ms, duration: 4s, text: The catalog gives you a specific version to review.}
+  - {start: 8400ms, duration: 3s, text: Your workspace runs the version your team adopts.}

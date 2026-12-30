@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" width="480" height="240">
+  <rect x="18" y="13" width="452" height="197" rx="3" fill="#203e40" stroke="#8ec6ae"
+        stroke-width="2" stroke-dasharray="8 5"/>
+  <text x="57" y="66" fill="#f1faf6" font-family="sans-serif" font-size="42" font-weight="700">Workspace</text>
+  <path d="M0 120h85v31h30M62 183h77m199 0h76" fill="none" stroke="#86d8af" stroke-width="3"/>
+  <rect x="115" y="105" width="214" height="79" rx="5" fill="#2c5751" stroke="#86d8af" stroke-width="2"/>
+  <path d="M147 131h149m-149 25h105m77-12h65" stroke="#8ec6ae" stroke-width="2"/>
+  <circle cx="395" cy="144" r="6" fill="#86d8af"/>
+</svg>
