@@ -1,6 +1,6 @@
 # Case study · From browser proof to a continuous construction drawing
 
-The Platfolio explainer had to explain a public catalog, independently controlled workspaces, and how a team's feedback might shape a later release. It used real release verification and feedback footage. The workspace handoff, commercial flows, and possible future changes were diagrams with distinct evidence status.
+The Platfolio explainer had to explain a public catalog, independently controlled workspaces, and how a team's feedback might shape a later release. It used real release verification and feedback footage. The workspace handoff, commercial flows, and possible future changes were diagrams with distinct evidence status. Platfolio's brief called for a drafting and digital-circuit look. The [treatment guide](story-and-design.md#choose-a-visual-treatment) offers options for other subjects and audiences.
 
 ## What the review changed
 
@@ -18,7 +18,7 @@ The six-second opening established a single version and two teams with distinct 
 
 The assembly folded into a floor plan and then became one of two workspaces in a comparison. The first plan became a terminal in a circuit-style illustration of conditional commercial flows. Real feedback footage returned the audience to something observable. The edge of the feedback frame became a report sheet, which led to a possible proposal and a revision overlay. The film ended with the same release motif and answered the question posed at the beginning.
 
-Use one recurring element as the editorial backbone. The camera can change scale, the palette can shift within the brand system, and the type of diagram can change while the viewer still knows where they are. Keep the evidence clips and diagram changes on the same timeline so each can answer the other.
+The recurring badge was the film's editorial backbone. Its recognizable shape let the camera change scale and the graphics change from a drawing to a circuit inset while the viewer still knew what they were following. A quiet grid, precise callouts, and registering layers made sense for Platfolio's construction metaphor. Real evidence and diagram changes shared the timeline, so each could answer a different part of the viewer's question.
 
 ## Reference techniques used in the opening
 

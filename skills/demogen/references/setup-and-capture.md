@@ -2,13 +2,16 @@
 
 ## Install the skill and the CLI
 
-Run the skill installer from the project where Codex will use it. Start a session in that project and ask Codex to use the Demogen skill. The project installation lives in `.agents/skills/demogen/`. Verify discovery with `npx skills list --agent codex`.
+Run Vercel's Skills CLI from the project where you want to use Demogen. The skill uses the portable Agent Skills folder format. Follow the installer's agent selection, or use `--agent` with the ID for your host. For example, use `claude-code` for Claude Code, `codex` for Codex, `cursor` for Cursor, or `opencode` for OpenCode. The project skill location is selected by the installer for the host. See the [supported agents and their project paths](https://github.com/vercel-labs/skills/blob/main/docs/agents.md).
 
 ```sh
-npx skills add fractalsynapse/demogen --skill demogen --agent codex
+npx skills add fractalsynapse/demogen --skill demogen --project
+npx skills list
 ```
 
-See [Vercel Skills CLI commands](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-add).
+For an explicit Claude Code installation, append `--agent claude-code` to the `add` command. Substitute your agent's ID to target another host. Check the installed skill using your host's discovery or invocation mechanism, then ask it to use `demogen` in a project session.
+
+For a host with manual skill installation, copy the entire `skills/demogen/` directory to the host's documented skill search location. Keep `SKILL.md`, `references/`, and `examples/` together so relative links and assets resolve. Use the host's available shell and file tools for the recipes in this skill. A host without executable tools can still use the guides to develop a brief or scene YAML for you to run. See the [Agent Skills format](https://agentskills.io/specification) and [Vercel Skills CLI commands](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-add).
 
 Use the version already pinned in the project when available. Follow the target application's package manager conventions for a project-scoped install. With npm, install the published CLI explicitly and invoke its local executable with `npx demogen`. For a CLI installation on PATH, run `npm install --global @fractalsynapse/demogen@0.1.8` and use `demogen` directly. The remaining examples use the executable name `demogen`.
 

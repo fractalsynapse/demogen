@@ -69,7 +69,7 @@ chapters:
 
 The source window holds its last frame for the rest of the video layer. Choose the window deliberately so the viewer sees the meaningful action and its outcome. When the decision depends on a small UI element, add normalized source rectangles in `shot.reframes`, starting at `at: 0`. Use a wide context frame before the push toward the evidence. Use `focus: {anchor: result, point: {x: 0.42, y: 0.38}}` to align a measured point in a layer to the same canvas position as the next diagram. Review the before and after frames at the cut.
 
-Use the example as a starting point for an evidence cut. For a longer story, replace the takeaway text with an original diagram whose subject picks up the focal position of the actual proof. See [shot markers, reframes, and focus points](https://github.com/fractalsynapse/demogen/blob/0.1.8/docs/editorial-timeline.md#compose-shots-from-the-same-recording).
+Use the example as a starting point for an evidence cut. For a longer story, the takeaway could lead to a diagram, a representative example, or another real workflow. When you need continuity, start the next image at the focal position of the proof. See [shot markers, reframes, and focus points](https://github.com/fractalsynapse/demogen/blob/0.1.8/docs/editorial-timeline.md#compose-shots-from-the-same-recording).
 
 ## Coordinate movement
 
@@ -92,4 +92,4 @@ demogen composition inspect release-handoff
 demogen composition preview release-handoff
 ```
 
-The same drawing stays on screen as the nodes align, the line reveals, the badge travels, and the destination changes emphasis. Try moving the two chapter poses while keeping the named ports. Change the viewer question and carry that same question to the ending. Use [narration and delivery](narration-and-delivery.md) when adding voice and checking video exports.
+This exercise uses drafting imagery to make the moving relationships easy to see. The same drawing stays on screen as the nodes align, the line reveals, the badge travels, and the destination changes emphasis. The anchors and poses can also carry labels, photographs, chart elements, or application details through a different visual treatment. Try moving the two chapter poses while keeping the named ports. Change the viewer question and carry that same question to the ending. Use [narration and delivery](narration-and-delivery.md) when adding voice and checking video exports.

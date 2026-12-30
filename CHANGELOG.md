@@ -4,7 +4,7 @@
 
 ### Added
 
-- Expand the Demogen skill with a video production guide, a Platfolio case study, and a runnable animated handoff scene (#1).
+- Expand the portable Demogen skill with video treatment options, production guides, a Platfolio case study, and a runnable animated handoff scene (#1).
 
 ## [0.1.8]
 

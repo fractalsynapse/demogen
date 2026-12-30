@@ -30,15 +30,15 @@ export PATH="$HOME/.local/share/demogen/node_modules/.bin:$PATH"
 demogen runtime inspect
 ```
 
-## Install the Codex skill
+## Install the Demogen skill
 
-Install the public Demogen skill in a project with Vercel's Skills CLI. It guides Codex from a story brief to a finished film, with practical references for story, brand design, continuous diagram motion, browser evidence, narration, and export. The installed skill includes a runnable release handoff example.
+Use Vercel's Skills CLI from your project. Follow the installer’s agent selection or pass `--agent` with the ID for a specific host. The skill guides your agent from a story brief to a finished video, with options for visual style, screen capture, motion, narration, and export.
 
 ```sh
-npx skills add fractalsynapse/demogen --skill demogen --agent codex
+npx skills add fractalsynapse/demogen --skill demogen --project
 ```
 
-Start a Codex session in that project and ask, “Use the Demogen skill to draft a scene that explains how a release moves from the catalog into a workspace.”
+Open the project in your agent and ask, “Use the Demogen skill to suggest a video approach that helps newcomers understand this workflow.” See the [skill setup guide](skills/demogen/references/setup-and-capture.md#install-the-skill-and-the-cli) for agent targeting and manual installation.
 
 ## CI and releases
 
