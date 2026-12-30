@@ -4,6 +4,7 @@
 
 ### Added
 
+- Choreograph persistent diagram layers across chapter boundaries with named poses and coordinated transitions (#1).
 - Attach diagram connectors to moving layers and animate a badge along the same changing path (#1).
 - Edit browser clips and animated diagrams on one timeline with story beats, source action markers, keyframed reframing, shared focus points, camera groups, and drawable paths (#1).
 - Anchor picture and captions to narration phrases and match PCM dialogue levels in web and video exports (#1).

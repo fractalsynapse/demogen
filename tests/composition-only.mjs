@@ -48,7 +48,7 @@ for (const engine of [chromium, firefox, webkit]) {
     await browser.close()
   }
 }
-for (const [time, x, y, expected] of checks.slice(4)) {
+for (const [time, x, y, expected] of checks) {
   const pixel = execFileSync('ffmpeg', [
     '-v',
     'error',

@@ -13,3 +13,6 @@ Call `schemas.scene.parse(data)` before `checkAnchors(scene)`.
 Resolve malformed targets, duplicate ids and unknown references before capture.
 
 Run `pnpm test` from the workspace root after building the CLI and any required desktop image.
+
+Author continuity across chapters with named overlay poses and coordinated
+chapter transitions. See the [editorial timeline guide](../../docs/editorial-timeline.md#carry-a-drawing-through-several-chapters).

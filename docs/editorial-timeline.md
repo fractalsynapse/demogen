@@ -184,3 +184,79 @@ WAV narration and matches their approximate RMS level in dBFS with a peak
 limit. The packaged waveforms carry the adjusted gain to the web player
 and video exports. Omit this field to preserve the input levels and to
 use MP3 or M4A narration as-is.
+
+## Carry a drawing through several chapters
+
+Keep a layer in `overlays` for as long as it should be visible. Give it an
+`id` and reusable `poses`. Set `initialPose` if it should start in a specific
+pose. In each chapter, list the poses for the layers that should change
+together. Each layer keeps its place in the overlay stack. Put a persistent
+drawing surface beneath browser footage so the footage can enter and leave
+the drawing without moving the shared layers.
+
+~~~yaml
+version: 1
+id: build-a-workspace
+mode: composition
+duration: 10s
+beats:
+  - {id: assembly, at: 3s, status: illustrative, claim: "Mount the release", evidence: "Workspace drawing"}
+overlays:
+  - id: drawing
+    kind: image
+    asset: assets/workspace.svg
+    start: 0
+    duration: 10s
+    x: 600
+    y: 310
+    width: 1000
+    height: 550
+    initialPose: outline
+    poses:
+      outline: {opacity: 0.35, scale: 0.8}
+      assembled: {}
+  - id: version
+    kind: text
+    text: "0.1.0"
+    start: 0
+    duration: 10s
+    x: 200
+    y: 500
+    width: 160
+    height: 64
+    poses:
+      in-hand: {}
+      mounted: {x: 820, y: 40, scale: 0.85}
+chapters:
+  - title: Verify a release
+    start: 0
+  - title: Mount the release
+    start: assembly
+    transitions:
+      - start: "assembly - 300ms"
+        duration: 1200ms
+        poses: {drawing: assembled, version: mounted}
+  - title: Inspect the release
+    start: 7s
+    transitions:
+      - duration: 800ms
+        easing: ease-out
+        poses: {version: in-hand}
+~~~
+
+A transition starts at its chapter's timestamp unless you provide a
+`start` with another timeline position or anchor. Its duration measures
+presentation time. Give a chapter several transitions to stagger its
+handoffs. Each layer holds its current pose until its next transition
+starts. The transitions for one layer must fit its visible lifetime and
+may touch at their endpoints.
+
+Pose properties use the same values as overlay motion. `x` and `y` are pixel
+offsets from the base position. `scale` and `rotate` are relative to the base
+layer. Each pose starts from the default transform and appearance, so
+leaving a property out restores its default. The default easing is
+`ease-in-out`. Use layer fades or path following alongside poses. A posed
+layer takes its motion from chapters. Demogen compiles it to the same keyframes
+used in standalone playback and video rendering. To switch artwork, keep
+both layers in the drawing and coordinate their opacity and transforms in
+one transition.

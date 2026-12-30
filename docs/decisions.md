@@ -80,3 +80,17 @@ Keep connectors, their nodes, and their followers in a shared camera space.
 Sample the drawn connector and the travelling badge from the same polyline
 on every frame. Give travel keyframes the same named presentation anchors
 as destination effects so their timing remains aligned when an edit moves.
+
+## Shared elements across chapters
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), author shared
+diagrams as named overlays that keep their identity and stacking order across
+chapters. An overlay can declare named poses, and a chapter can coordinate
+pose changes across several layers in one time window. Holds and changes
+compile to ordinary layer keyframes, so existing archive, connector, camera,
+player and renderer semantics also apply to chapter transitions. Named poses
+are relative to the layer's original transform and use the default motion
+values for omitted properties. Shared motion owns the animation for that
+layer. Use layer fades and path following alongside it. Reject unknown
+targets and poses, overlaps on one layer, and windows outside a layer's
+visible lifetime.

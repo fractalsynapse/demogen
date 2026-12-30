@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { type Composition, type Keyframe, type Layer, service, version, webVtt } from '@demogen/core'
 import { generatedVoice, matchDialogue } from '@demogen/narration'
-import { identifier, ms, type Plan } from '@demogen/scene'
+import { chapterMoves, identifier, ms, type Plan } from '@demogen/scene'
 import { z } from 'zod'
 import { archiveSchema } from './schema'
 
@@ -259,14 +259,44 @@ function timeline(plan: Plan, dir?: string) {
   }
 }
 
+const rest: Keyframe = { at: 0, x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, reveal: 1, easing: 'linear' }
+
 function keyframes(frames: NonNullable<Plan['scene']['overlays'][number]['animation']>) {
-  let previous: Keyframe = { at: 0, x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, reveal: 1, easing: 'linear' }
+  let previous = rest
   const result = ms(frames[0].at) ? [previous] : []
   for (const frame of frames) {
     previous = { ...previous, ...frame, at: ms(frame.at), easing: frame.easing ?? 'linear' }
     result.push(previous)
   }
   return result
+}
+
+function chapterKeyframes(
+  layer: Plan['scene']['overlays'][number],
+  moves: ReturnType<typeof chapterMoves>,
+  start: number,
+  lifetime: number,
+  time: (value: string | number) => number,
+) {
+  const entries = (moves.get(layer.id ?? '') ?? [])
+    .map((move) => ({ ...move, at: time(move.start) - start }))
+    .sort((a, b) => a.at - b.at)
+  if (!layer.initialPose && !entries.length) return undefined
+
+  let previous: Keyframe = { ...rest, ...layer.poses?.[layer.initialPose ?? ''] }
+  const frames = [previous]
+  for (const move of entries) {
+    const at = Math.max(0, move.at)
+    const end = Math.min(lifetime, move.at + ms(move.duration))
+    const context = `chapter "${move.chapter}" on layer "${layer.id}"`
+    if (move.at < -0.001 || move.at + ms(move.duration) > lifetime + 0.001 || end <= at)
+      throw Error(`Transition for ${context} falls outside the layer lifetime`)
+    if (at < previous.at) throw Error(`Overlapping transition for ${context}`)
+    if (at > previous.at) frames.push({ ...previous, at })
+    previous = { ...rest, ...move.pose, at: end, easing: move.easing ?? 'ease-in-out' }
+    frames.push(previous)
+  }
+  return frames
 }
 
 export function compile(plan: Plan, dir?: string, checkOnly = false): Composition {
@@ -342,6 +372,7 @@ export function compile(plan: Plan, dir?: string, checkOnly = false): Compositio
       },
     ]),
   )
+  const moves = chapterMoves(scene)
   const layers = scene.overlays.map((layer) => {
     const o = { ...theme, ...layer }
     const start = time(o.start),
@@ -352,6 +383,9 @@ export function compile(plan: Plan, dir?: string, checkOnly = false): Compositio
     const width = o.width ?? 1600
     const height = o.height ?? 116
     const focus = o.focus && scene.focusPoints[o.focus.anchor]
+    const animation = o.animation
+      ? keyframes(o.animation)
+      : chapterKeyframes(o, moves, start, Math.min(span, duration - start), time)
     return {
       kind: o.kind,
       ...(o.id ? { id: o.id } : {}),
@@ -372,7 +406,7 @@ export function compile(plan: Plan, dir?: string, checkOnly = false): Compositio
       opacity: o.opacity ?? 1,
       fadeIn: ms(o.fadeIn ?? 0),
       fadeOut: ms(o.fadeOut ?? 0),
-      ...(o.animation ? { animation: keyframes(o.animation) } : {}),
+      ...(animation ? { animation } : {}),
       ...(o.shot ? { shot: compileShot(plan, o.shot) } : {}),
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.follow

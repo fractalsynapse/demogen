@@ -20,12 +20,21 @@ const motion = z.strictObject({
   reveal: unit.optional(),
   easing: easing.optional(),
 })
+const pose = motion.omit({ at: true, easing: true })
 const transition = z.strictObject({
   kind: transitionKind,
   duration: positiveDuration,
   easing: easing.optional(),
 })
 const time = z.union([duration, z.string().regex(/^[\w-]+(?:\s+[+-]\s+\d+(?:\.\d+)?(?:ms|s))?$/)])
+const chapterTransition = z.strictObject({
+  start: time.optional(),
+  duration: positiveDuration,
+  easing: easing.optional(),
+  poses: z
+    .record(identifier, identifier)
+    .refine((targets) => Object.keys(targets).length > 0, 'Choose at least one layer pose'),
+})
 export const normalizedPoint = z.strictObject({ x: unit, y: unit })
 export const cropFields = { x: unit, y: unit, width: unit.positive(), height: unit.positive() }
 export const cropFits = ({ x, y, width, height }: z.infer<z.ZodObject<typeof cropFields>>) =>
@@ -86,6 +95,8 @@ const overlay = z
     start: time,
     duration: positiveDuration,
     animation: z.array(motion).min(1).optional(),
+    poses: z.record(identifier, pose).optional(),
+    initialPose: identifier.optional(),
     shot: shot.optional(),
     stroke: stroke.optional(),
     follow: z
@@ -117,6 +128,17 @@ const overlay = z
     return !o.stroke && (['image', 'video'].includes(o.kind) ? !!o.asset : !!o.text)
   }, 'Layer requires the matching text, asset or path stroke')
   .refine(({ kind, shot }) => !shot || kind === 'video', 'Only video layers can define a shot')
+  .refine(({ poses, id, animation }) => !poses || (!!id && !animation), {
+    path: ['poses'],
+    message: 'Named poses require a layer ID and replace local animation',
+  })
+  .refine(
+    ({ poses, initialPose }) => !initialPose || (poses !== undefined && Object.hasOwn(poses, initialPose)),
+    {
+      path: ['initialPose'],
+      message: 'Initial pose must name a declared layer pose',
+    },
+  )
   .refine(
     ({ shot, duration }) =>
       shot?.reframes?.every(
@@ -281,7 +303,15 @@ const presentation = {
   narration: z.array(narrationCue).default([]),
   dialogueLevel: z.number().min(-36).max(-12).optional(),
   captions: z.array(z.strictObject({ ...cue, text: captionText })).default([]),
-  chapters: z.array(z.strictObject({ title: file, start: time })).default([]),
+  chapters: z
+    .array(
+      z.strictObject({
+        title: file,
+        start: time,
+        transitions: z.array(chapterTransition).optional(),
+      }),
+    )
+    .default([]),
 }
 const captureScene = z.strictObject({
   ...presentation,
@@ -362,6 +392,37 @@ export interface CompositionPlan extends PlanBase {
   env?: never
 }
 export type Plan = CapturePlan | CompositionPlan
+type ChapterMove = Omit<z.output<typeof chapterTransition>, 'poses' | 'start'> & {
+  start: string | number
+  pose: z.output<typeof pose>
+  chapter: string
+}
+
+export function chapterMoves(scene: Scene) {
+  const layers = new Map(scene.overlays.map((layer) => [layer.id, layer]))
+  const moves = new Map<string, ChapterMove[]>()
+  for (const chapter of scene.chapters) {
+    for (const { start, duration, easing, poses } of chapter.transitions ?? []) {
+      for (const [id, name] of Object.entries(poses)) {
+        const layer = layers.get(id)
+        if (!layer) throw Error(`Chapter "${chapter.title}" targets unknown layer "${id}"`)
+        if (!layer.poses || !Object.hasOwn(layer.poses, name)) {
+          throw Error(`Chapter "${chapter.title}" targets unknown pose "${name}" on layer "${id}"`)
+        }
+        const entries = moves.get(id) ?? []
+        entries.push({
+          start: start ?? chapter.start,
+          duration,
+          easing,
+          pose: layer.poses[name],
+          chapter: chapter.title,
+        })
+        moves.set(id, entries)
+      }
+    }
+  }
+  return moves
+}
 export function checkAnchors(scene: Scene) {
   const ids = new Set<string>(['start', 'end'])
   function register(id: string) {
@@ -397,6 +458,7 @@ export function checkAnchors(scene: Scene) {
     ...Object.values(scene.cameras),
   ].map((cue) => cue.start)
   for (const layer of scene.overlays) for (const frame of layer.follow?.keyframes ?? []) times.push(frame.at)
+  for (const moves of chapterMoves(scene).values()) for (const move of moves) times.push(move.start)
   times.forEach(check)
   const layers = new Set<string>()
   for (const layer of scene.overlays) {

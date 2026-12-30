@@ -51,8 +51,16 @@ layouts:
   - {start: 1s, duration: 1s, background: "#2244d2", transition: {kind: dissolve, duration: 500ms}}
   - {start: 2s, duration: 1s, background: "#22d244", transition: {kind: wipe-left, duration: 500ms}}
   - {start: 3s, duration: 1s, background: "#ebac22", transition: {kind: slide-right, duration: 500ms}}
+chapters:
+  - title: Reveal diagram
+    start: 0
+    transitions: [{duration: 300ms, easing: ease-out, poses: {diagram: shown}}]
+  - title: Register diagram
+    start: 300ms
+    transitions: [{duration: 400ms, poses: {diagram: registered}}]
 overlays:
-  - kind: text
+  - id: diagram
+    kind: text
     text: Motion
     start: 0
     duration: 4s
@@ -62,10 +70,11 @@ overlays:
     height: 100
     background: "#ffffff"
     color: "#000000"
-    animation:
-      - {at: 0, reveal: 0, opacity: 0}
-      - {at: 300ms, reveal: 1, opacity: 1, easing: ease-out}
-      - {at: 700ms, x: 400, scale: 1.2, rotate: 10, easing: ease-in-out}
+    initialPose: hidden
+    poses:
+      hidden: {reveal: 0, opacity: 0}
+      shown: {}
+      registered: {x: 400, scale: 1.2, rotate: 10}
 `,
   )
   assert.deepEqual(JSON.parse(run('project', 'validate', '--project', project, '--json')), ['art'])
@@ -76,6 +85,14 @@ overlays:
   assert.equal(artArchive.duration, 4000)
   assert.equal('source' in artArchive, false)
   assert.deepEqual(artArchive.assets, {})
+  assert.deepEqual(
+    artArchive.layers[0].animation.map((frame) => [frame.at, frame.x, frame.reveal]),
+    [
+      [0, 0, 0],
+      [300, 0, 1],
+      [700, 400, 1],
+    ],
+  )
   assert.throws(() => run('scene', 'capture', 'art', '--project', project), /composition-only/)
   if (process.argv.includes('--desktop') || process.argv.includes('--composition')) {
     const image = process.env.DEMOGEN_IMAGE ?? 'demogen:dev'

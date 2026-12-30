@@ -41,3 +41,31 @@ it.each([
     }).success,
   ).toBe(false)
 })
+
+it('rejects unresolved chapter motion before composing', () => {
+  const scene = {
+    version: 1,
+    id: 'drawing',
+    mode: 'composition',
+    duration: '5s',
+    overlays: [
+      { id: 'part', kind: 'text', text: 'Part', start: 0, duration: '5s', poses: { seated: { x: 500 } } },
+    ],
+  }
+  for (const [transition, message] of [
+    [{ duration: 400, poses: { absent: 'seated' } }, /unknown layer "absent"/],
+    [{ duration: 400, poses: { part: 'absent' } }, /unknown pose "absent"/],
+    [{ duration: 400, start: 'absent + 10ms', poses: { part: 'seated' } }, /Undefined anchor absent/],
+  ] as const) {
+    const parsed = schemas.scene.parse({
+      ...scene,
+      chapters: [{ title: 'Assemble', start: '2s', transitions: [transition] }],
+    })
+    expect(() => checkAnchors(parsed)).toThrow(message)
+  }
+  for (const extra of [{ initialPose: 'absent' }, { animation: [{ at: 0, opacity: 0 }] }]) {
+    expect(
+      schemas.scene.safeParse({ ...scene, overlays: [{ ...scene.overlays[0], ...extra }] }).success,
+    ).toBe(false)
+  }
+})

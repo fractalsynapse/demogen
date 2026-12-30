@@ -358,3 +358,85 @@ it('compiles coordinated motion against a named arrival and rejects broken links
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('keeps registered elements on one timeline as chapters change their poses', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'demogen-handoff-'))
+  try {
+    const root = init(dir)
+    const file = join(root, 'scenes/handoff.yaml')
+    writeFileSync(
+      file,
+      `
+version: 1
+id: handoff
+mode: composition
+duration: 7s
+beats:
+  - {id: workspace, at: 2s, status: illustrative, claim: "Compose a workspace", evidence: "Diagram"}
+chapters:
+  - title: Compare
+    start: 4s
+    transitions:
+      - {duration: 1s, poses: {release: docked}}
+  - title: Workspace
+    start: workspace
+    transitions:
+      - start: workspace - 500ms
+        duration: 1s
+        poses: {release: workbench, drawing: visible}
+  - title: Return
+    start: 5s
+    transitions:
+      - {duration: 1s, easing: linear, poses: {release: docked}}
+overlays:
+  - id: release
+    kind: text
+    text: "0.1.0"
+    start: 1s
+    duration: 6s
+    x: 300
+    poses:
+      docked: {x: 15, scale: 0.8}
+      workbench: {x: 600, y: 80}
+    initialPose: docked
+  - id: drawing
+    kind: text
+    text: Workspace
+    start: 0
+    duration: 7s
+    poses:
+      hidden: {opacity: 0}
+      visible: {}
+    initialPose: hidden
+`,
+    )
+    const plan = load(root, 'handoff')
+    const c = compile(plan)
+    expect(c.chapters.map(({ time }) => time)).toEqual([2000, 4000, 5000])
+    expect(c.layers.map(({ id }) => id)).toEqual(['release', 'drawing'])
+    expect(c.layers[0].x).toBe(300)
+    expect(c.layers[0].animation?.map(({ at, x, y, scale, easing }) => [at, x, y, scale, easing])).toEqual([
+      [0, 15, 0, 0.8, 'linear'],
+      [500, 15, 0, 0.8, 'linear'],
+      [1500, 600, 80, 1, 'ease-in-out'],
+      [3000, 600, 80, 1, 'ease-in-out'],
+      [4000, 15, 0, 0.8, 'ease-in-out'],
+      [5000, 15, 0, 0.8, 'linear'],
+    ])
+    expect(c.layers[1].animation?.map(({ at, opacity }) => [at, opacity])).toEqual([
+      [0, 0],
+      [1500, 0],
+      [2500, 1],
+    ])
+    expect(extract(JSON.stringify(c))).toEqual(c)
+    const move = plan.scene.chapters[1].transitions![0]
+    move.start = 700
+    expect(() => compile(plan)).toThrow(/Workspace.*release.*layer lifetime/)
+    move.start = 3500
+    expect(() => compile(plan)).toThrow(/Overlapping transition.*Compare.*release/)
+    move.start = 6500
+    expect(() => compile(plan)).toThrow(/Workspace.*release.*layer lifetime/)
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+})
