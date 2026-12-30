@@ -333,6 +333,73 @@ const compositionScene = z.strictObject({
     .default([]),
 })
 
+const qwenVoice = {
+  version: v,
+  provider: z.literal('qwen3-tts'),
+  language: z
+    .enum([
+      'Auto',
+      'Chinese',
+      'English',
+      'Japanese',
+      'Korean',
+      'German',
+      'French',
+      'Russian',
+      'Portuguese',
+      'Spanish',
+      'Italian',
+    ])
+    .default('Auto'),
+  seed: z.number().int().min(0).max(4294967295).optional(),
+}
+const qwenSpeaker = z.enum([
+  'Vivian',
+  'Serena',
+  'Uncle_Fu',
+  'Dylan',
+  'Eric',
+  'Ryan',
+  'Aiden',
+  'Ono_Anna',
+  'Sohee',
+])
+const voice = z.union([
+  z.discriminatedUnion('model', [
+    z.strictObject({
+      ...qwenVoice,
+      model: z.literal('Qwen3-TTS-12Hz-1.7B-VoiceDesign'),
+      instructions: captionText,
+    }),
+    z.strictObject({
+      ...qwenVoice,
+      model: z.literal('Qwen3-TTS-12Hz-0.6B-CustomVoice'),
+      speaker: qwenSpeaker,
+    }),
+    z.strictObject({
+      ...qwenVoice,
+      model: z.literal('Qwen3-TTS-12Hz-1.7B-CustomVoice'),
+      speaker: qwenSpeaker,
+      instructions: captionText.optional(),
+    }),
+    z.strictObject({
+      ...qwenVoice,
+      model: z.enum(['Qwen3-TTS-12Hz-0.6B-Base', 'Qwen3-TTS-12Hz-1.7B-Base']),
+      reference: z.strictObject({
+        asset: file.regex(/\.wav$/i),
+        text: captionText,
+      }),
+    }),
+  ]),
+  z.strictObject({
+    version: v,
+    provider: identifier.regex(/^(?!qwen3-tts$)/),
+    model: identifier,
+    speed: z.number().min(0.5).max(2).default(1),
+    speaker: z.number().int().nonnegative().optional(),
+  }),
+])
+
 export const schemas = {
   project: z.strictObject({
     version: v,
@@ -360,13 +427,7 @@ export const schemas = {
     authenticated: element,
   }),
   theme: z.strictObject({ version: v, ...styles }),
-  voice: z.strictObject({
-    version: v,
-    provider: identifier,
-    model: identifier,
-    speed: z.number().min(0.5).max(2).default(1),
-    speaker: z.number().int().nonnegative().optional(),
-  }),
+  voice,
   scene: z.discriminatedUnion('mode', [compositionScene, captureScene]),
 }
 export type Scene = z.output<typeof schemas.scene>

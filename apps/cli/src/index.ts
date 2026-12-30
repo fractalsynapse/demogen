@@ -12,6 +12,7 @@ import { projectPlugin } from '@demogen/project'
 import { runtime } from '@demogen/runtime-docker'
 import { scenePlugin } from '@demogen/scene'
 import { piperPlugin } from '@demogen/voice-piper'
+import { qwenPlugin } from '@demogen/voice-qwen'
 
 const player = () => readFileSync(new URL('./player.js', import.meta.url), 'utf8')
 const controller = new AbortController()
@@ -27,6 +28,7 @@ const preset: Component[] = [
   environment,
   voices,
   piperPlugin,
+  qwenPlugin,
   narration,
   composition,
   group('narration', ['project', 'narration'], (ctx) => {

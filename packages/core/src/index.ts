@@ -1,6 +1,6 @@
 import { type Component, Context } from 'cordis'
 export { Context, type Component }
-export const version = '0.1.6'
+export const version = '0.1.7'
 export const protocol = 1
 export const image = 'ghcr.io/fractalsynapse/demogen:' + version
 export function service<T>(name: string, inject: string[], create: (ctx: Context) => T) {

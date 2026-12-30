@@ -9,7 +9,7 @@ Demogen builds browser demonstrations and narrated or silent explainers from YAM
 Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. For a published release, install `@fractalsynapse/demogen` and pull its matching `ghcr.io/fractalsynapse/demogen` image.
 
 ```sh
-npm install --global @fractalsynapse/demogen@0.1.6
+npm install --global @fractalsynapse/demogen@0.1.7
 demogen runtime install
 demogen --version
 ```
@@ -25,14 +25,14 @@ docker build -f containers/Dockerfile -t demogen:dev .
 export DEMOGEN_IMAGE=demogen:dev
 mkdir -p "$HOME/.local/share/demogen"
 (cd apps/cli && npm pack --pack-destination "$HOME/.local/share/demogen")
-npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.6.tgz"
+npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.7.tgz"
 export PATH="$HOME/.local/share/demogen/node_modules/.bin:$PATH"
 demogen runtime inspect
 ```
 
 ## CI and releases
 
-[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.6`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
+[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.7`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
 
 ## Record a demo
 
@@ -100,8 +100,9 @@ See the [editorial timeline guide](docs/editorial-timeline.md).
 
 ## Add narration and selectable captions
 
-Use a recorded voiceover or generate speech from cue text with the local
-Piper provider. Narration, captions, browser clips and overlays share the
+Use a recorded voiceover or generate speech from cue text with local
+Piper or [Qwen3-TTS](docs/narration.md#generate-with-qwen3-tts). Qwen runs
+on the CPU with separately installed model weights. Narration, captions, browser clips and overlays share the
 scene timeline. Export a narrated video and a silent edition with captions.
 
     demogen narration generate explainer
