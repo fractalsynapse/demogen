@@ -9,7 +9,7 @@ Demogen builds browser demonstrations and narrated or silent explainers from YAM
 Use Linux x86-64, Node 24.23.0, pnpm 12.30.1, Docker Engine and Compose v2 or later. For a published release, install `@fractalsynapse/demogen` and pull its matching `ghcr.io/fractalsynapse/demogen` image.
 
 ```sh
-npm install --global @fractalsynapse/demogen@0.1.7
+npm install --global @fractalsynapse/demogen@0.1.8
 demogen runtime install
 demogen --version
 ```
@@ -25,14 +25,24 @@ docker build -f containers/Dockerfile -t demogen:dev .
 export DEMOGEN_IMAGE=demogen:dev
 mkdir -p "$HOME/.local/share/demogen"
 (cd apps/cli && npm pack --pack-destination "$HOME/.local/share/demogen")
-npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.7.tgz"
+npm install --prefix "$HOME/.local/share/demogen" "$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.8.tgz"
 export PATH="$HOME/.local/share/demogen/node_modules/.bin:$PATH"
 demogen runtime inspect
 ```
 
+## Install the Codex skill
+
+Install the public Demogen skill in a project with Vercel's Skills CLI. It guides Codex through scene authoring, desktop capture, timeline editing, narration and export with the Demogen CLI.
+
+```sh
+npx skills add fractalsynapse/demogen --skill demogen --agent codex
+```
+
+Start a Codex session in that project and ask, “Use the Demogen skill to draft a scene that explains how a release moves from the catalog into a workspace.”
+
 ## CI and releases
 
-[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.7`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
+[Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.8`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
 
 ## Record a demo
 

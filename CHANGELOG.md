@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.8]
+
+### Added
+
+- Add a public Demogen skill for Codex, installed through Vercel's Skills CLI (#1).
+
 ## [0.1.7]
 
 ### Added
