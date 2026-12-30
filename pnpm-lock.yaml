@@ -358,6 +358,15 @@ importers:
         specifier: workspace:*
         version: link:../narration
 
+  packages/voice-qwen:
+    dependencies:
+      '@demogen/core':
+        specifier: workspace:*
+        version: link:../core
+      '@demogen/narration':
+        specifier: workspace:*
+        version: link:../narration
+
 packages:
 
   '@biomejs/biome@2.4.5':

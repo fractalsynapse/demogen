@@ -32,6 +32,9 @@
     },
     {
       "path": "../../packages/voice-piper"
+    },
+    {
+      "path": "../../packages/voice-qwen"
     }
   ]
 }

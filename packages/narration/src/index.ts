@@ -5,7 +5,13 @@ import { service } from '@demogen/core'
 import { ms, type Plan, type SpeechCue, type VoiceProfile } from '@demogen/scene'
 
 export interface VoiceProvider {
-  synthesize(profile: VoiceProfile, text: string, output: string, signal: AbortSignal): Promise<void>
+  synthesize(
+    profile: VoiceProfile,
+    text: string,
+    output: string,
+    signal: AbortSignal,
+    assets: Readonly<Plan['assets']>,
+  ): Promise<void>
 }
 
 export interface VoiceRegistry {
@@ -35,9 +41,13 @@ function settings(plan: Plan, cue: SpeechCue) {
   const profile = plan.voices?.[cue.voice]
   if (!profile) throw Error('Missing voice profile ' + cue.voice)
   const text = cue.speech ?? cue.text
-  const fingerprint = createHash('sha256')
-    .update(JSON.stringify([profile, text]))
-    .digest('hex')
+  const identity: [VoiceProfile, string, string?] = [profile, text]
+  if ('reference' in profile) {
+    const reference = plan.assets[profile.reference.asset]
+    if (!reference) throw Error('Missing reference audio for voice ' + cue.voice)
+    identity[2] = createHash('sha256').update(readFileSync(reference)).digest('hex')
+  }
+  const fingerprint = createHash('sha256').update(JSON.stringify(identity)).digest('hex')
   return { profile, text, fingerprint }
 }
 
@@ -128,7 +138,7 @@ function fit(path: string, cue: SpeechCue) {
         cue.start +
         ' needs ' +
         Math.ceil(duration) +
-        'ms. Extend its duration or increase voice speed.',
+        'ms. Extend its duration or shorten the spoken text.',
     )
   return duration
 }
@@ -157,7 +167,7 @@ export const narration = service('narration', ['voices'], (ctx) => {
           const work = mkdtempSync(join(dir, '.voice-'))
           try {
             const audio = join(work, 'voice.wav')
-            await registry.get(profile.provider).synthesize(profile, text, audio, signal)
+            await registry.get(profile.provider).synthesize(profile, text, audio, signal, plan.assets)
             signal.throwIfAborted()
             fit(audio, cue)
             renameSync(audio, path)

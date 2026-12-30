@@ -2,7 +2,7 @@
 
 FractalSynapse [confirmed ownership](decisions.md#candidate-handoff) of the CLI namespace `@fractalsynapse/demogen` and the runtime repository `ghcr.io/fractalsynapse/demogen`. Version 0.1.0 was staged for registration. The first tagged distribution targets 0.1.1. No npm or image upload is part of local acceptance.
 
-Use a frozen install and `pnpm verify`. Build the Dockerfile from the same revision. Capture the npm tarball hash and image ID. Inspect `npm pack --dry-run` in apps/cli. Only the executable, browser player, schemas, package metadata, license, notices and package readme belong in the tarball. Check actual installation outside the source tree. Before publication verify an immutable registry digest independently.
+Use a frozen install and `pnpm verify`. Build the Dockerfile from the same revision. Capture the npm tarball hash and image ID. Inspect `npm pack --dry-run` in apps/cli. The tarball contains the executable, browser player, schemas, Qwen worker, package metadata, license, notices and package readme. Operators install Python, speech engines and model weights separately. Check actual installation outside the source tree. Before publication verify an immutable registry digest independently.
 
 ## Prepare a private runner
 

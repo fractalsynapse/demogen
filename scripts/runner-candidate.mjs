@@ -97,6 +97,7 @@ try {
     'package.json',
     'dist/bin.js',
     'dist/player.js',
+    'dist/qwen3-tts.py',
     'dist/THIRD_PARTY_NOTICES.txt',
     ...['project', 'user', 'scene', 'theme', 'environment', 'composition', 'voice'].map(
       (n) => `dist/${n}.schema.json`,

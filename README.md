@@ -100,8 +100,9 @@ See the [editorial timeline guide](docs/editorial-timeline.md).
 
 ## Add narration and selectable captions
 
-Use a recorded voiceover or generate speech from cue text with the local
-Piper provider. Narration, captions, browser clips and overlays share the
+Use a recorded voiceover or generate speech from cue text with local
+Piper or [Qwen3-TTS](docs/narration.md#generate-with-qwen3-tts). Qwen runs
+on the CPU with separately installed model weights. Narration, captions, browser clips and overlays share the
 scene timeline. Export a narrated video and a silent edition with captions.
 
     demogen narration generate explainer
