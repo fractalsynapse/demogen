@@ -286,12 +286,15 @@ function chapterKeyframes(
   let previous: Keyframe = { ...rest, ...layer.poses?.[layer.initialPose ?? ''] }
   const frames = [previous]
   for (const move of entries) {
-    const at = Math.max(0, move.at)
+    const requested = Math.max(0, move.at)
     const end = Math.min(lifetime, move.at + ms(move.duration))
     const context = `chapter "${move.chapter}" on layer "${layer.id}"`
-    if (move.at < -0.001 || move.at + ms(move.duration) > lifetime + 0.001 || end <= at)
+    if (move.at < -0.001 || move.at + ms(move.duration) > lifetime + 0.001 || end <= requested)
       throw Error(`Transition for ${context} falls outside the layer lifetime`)
-    if (at < previous.at) throw Error(`Overlapping transition for ${context}`)
+    // Touching windows can differ by a few floating-point units after retiming.
+    if (requested < previous.at - 1e-7 || end <= previous.at)
+      throw Error(`Overlapping transition for ${context}`)
+    const at = Math.max(requested, previous.at)
     if (at > previous.at) frames.push({ ...previous, at })
     previous = { ...rest, ...move.pose, at: end, easing: move.easing ?? 'ease-in-out' }
     frames.push(previous)

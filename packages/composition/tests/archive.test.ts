@@ -436,6 +436,20 @@ overlays:
     expect(() => compile(plan)).toThrow(/Overlapping transition.*Compare.*release/)
     move.start = 6500
     expect(() => compile(plan)).toThrow(/Workspace.*release.*layer lifetime/)
+
+    plan.scene.chapters = [
+      {
+        title: 'Adjacent fractional windows',
+        start: 1000.1,
+        transitions: [
+          { duration: 0.2, poses: { release: 'workbench' } },
+          { start: 1000.3, duration: 10, poses: { release: 'docked' } },
+        ],
+      },
+    ]
+    const adjacent = compile(plan).layers[0].animation!
+    expect(adjacent).toHaveLength(4)
+    expect(adjacent[3].at).toBeCloseTo(10.3)
   } finally {
     rmSync(dir, { recursive: true })
   }
