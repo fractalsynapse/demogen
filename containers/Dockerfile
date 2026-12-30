@@ -10,6 +10,6 @@ FROM desktop AS runtime
 WORKDIR /app
 COPY apps/capture-runtime/dist/ ./
 COPY containers/*.py containers/*.sh ./
-LABEL org.opencontainers.image.version=0.1.5
+LABEL org.opencontainers.image.version=0.1.6
 LABEL org.opencontainers.image.demogen.narration=1
 ENTRYPOINT ["/bin/bash","/app/start.sh"]

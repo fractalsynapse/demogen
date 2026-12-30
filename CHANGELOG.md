@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.6]
+
 ### Added
 
 - Choreograph persistent diagram layers across chapter boundaries with named poses and coordinated transitions (#1).
