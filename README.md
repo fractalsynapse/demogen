@@ -32,7 +32,7 @@ demogen runtime inspect
 
 ## Install the Codex skill
 
-Install the public Demogen skill in a project with Vercel's Skills CLI. It guides Codex through scene authoring, desktop capture, timeline editing, narration and export with the Demogen CLI.
+Install the public Demogen skill in a project with Vercel's Skills CLI. It guides Codex from a story brief to a finished film, with practical references for story, brand design, continuous diagram motion, browser evidence, narration, and export. The installed skill includes a runnable release handoff example.
 
 ```sh
 npx skills add fractalsynapse/demogen --skill demogen --agent codex
