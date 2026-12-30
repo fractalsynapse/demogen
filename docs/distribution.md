@@ -9,7 +9,7 @@ Use a frozen install and `pnpm verify`. Build the Dockerfile from the same revis
 Use a clean, trusted Linux checkout. Complete the [local build](../README.md#build-and-install) and run `pnpm verify` first. Use the exact tarball and image tested together. Choose an unused directory under a private parent outside the checkout.
 
 ```sh
-export DEMOGEN_TARBALL="$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.6.tgz"
+export DEMOGEN_TARBALL="$HOME/.local/share/demogen/fractalsynapse-demogen-0.1.7.tgz"
 export DEMOGEN_IMAGE=demogen:dev
 node tests/runner.mjs
 node scripts/runner-candidate.mjs --save-image "$HOME/.local/share/demogen/runner"
