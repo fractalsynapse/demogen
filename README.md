@@ -30,6 +30,16 @@ export PATH="$HOME/.local/share/demogen/node_modules/.bin:$PATH"
 demogen runtime inspect
 ```
 
+## Install the Codex skill
+
+Install the public Demogen skill in a project with Vercel's Skills CLI. It guides Codex through scene authoring, desktop capture, timeline editing, narration and export with the Demogen CLI.
+
+```sh
+npx skills add https://github.com/fractalsynapse/demogen/tree/staging/skills/demogen --skill demogen --agent codex
+```
+
+Start a Codex session in that project and ask, “Use the Demogen skill to draft a scene that explains how a release moves from the catalog into a workspace.”
+
 ## CI and releases
 
 [Development](.github/workflows/development.yml) tests feature branches, staging and pull requests. [Production](.github/workflows/production.yml) tests and deploys the `latest` container on main. [Release](.github/workflows/release.yml) promotes the tested image and publishes the matching npm package when the maintainer pushes a tag such as `0.1.7`. See the [release guide](docs/releasing.md) for trusted publishing, approvals and verification.
