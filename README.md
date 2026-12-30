@@ -1,6 +1,6 @@
 # Demogen
 
-Demogen records repeatable browser demonstrations from YAML. A Cordis CLI directs headed Chromium on a private Linux desktop. The recording includes the pointer, browser frame, native menus and file dialogs. Edit captions, chapters, holds, fades and overlays after recording, then play the result offline or render a silent video.
+Demogen builds browser demonstrations and narrated or silent explainers from YAML. A Cordis CLI directs headed Chromium on a private Linux desktop. The recording includes the pointer, browser frame, native menus and file dialogs. Edit footage, diagrams, narration and captions on a shared timeline, then play the result offline or render a video.
 
 **Pre-release** · [Qualification evidence](docs/checklist.md) · [Design decisions](docs/decisions.md) · [Platfolio acceptance](docs/platfolio.md)
 
@@ -87,6 +87,16 @@ JavaScript and hosted player as a captured workflow.
 Scene compilation and web exports run on the host. MP4 and WebM encoding use
 the matching renderer image. See [composition-only scenes and motion](docs/composition-scenes.md)
 for a complete example with SVG assets, keyframes and backdrop transitions.
+
+## Edit browser footage and diagrams together
+
+Use named story beats to connect a claim to its evidence. Trim and reframe
+recorded clips in the scene, and align shots and diagram layers to the same
+focus point. Picture cuts can follow narration phrase markers while captions
+move with the voice. Attach connectors to moving layers and animate a
+badge along the same path. Coordinate several layers at a chapter boundary
+with [named poses and chapter transitions](docs/editorial-timeline.md#carry-a-drawing-through-several-chapters).
+See the [editorial timeline guide](docs/editorial-timeline.md).
 
 ## Add narration and selectable captions
 

@@ -13,13 +13,16 @@ export function ease(kind: Easing, t: number) {
   }
 }
 
-function transformAt(frames: Keyframe[], offset: number) {
+export function sampleFrames<T extends Pick<Keyframe, 'at' | 'easing'>>(frames: T[], offset: number) {
   const next = frames.findIndex((f) => f.at > offset)
-  if (next < 0) return frames[frames.length - 1]
-  if (next === 0) return frames[0]
-  const from = frames[next - 1]
-  const to = frames[next]
-  const progress = ease(to.easing, (offset - from.at) / (to.at - from.at))
+  const from = next < 0 ? frames[frames.length - 1] : frames[Math.max(0, next - 1)]
+  const to = next < 0 ? from : frames[next]
+  const progress = from === to ? 0 : ease(to.easing, (offset - from.at) / (to.at - from.at))
+  return { from, to, progress }
+}
+
+export function transformAt(frames: Keyframe[], offset: number) {
+  const { from, to, progress } = sampleFrames(frames, offset)
   const mix = (key: 'x' | 'y' | 'scale' | 'rotate' | 'opacity' | 'reveal') =>
     from[key] + (to[key] - from[key]) * progress
   return {
@@ -40,6 +43,8 @@ function apply(g: CanvasRenderingContext2D, layer: Layer, t: number, alpha: numb
   }
   if (!motion.opacity || !motion.reveal) return false
   g.globalAlpha = alpha * motion.opacity
+  // Path geometry is transformed before it is drawn or sampled by a follower.
+  if (layer.stroke) return true
   const x = layer.x + layer.width / 2
   const y = layer.y + layer.height / 2
   g.translate(x + motion.x, y + motion.y)

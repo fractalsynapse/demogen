@@ -60,3 +60,37 @@ Keep caption tracks selectable and preserve them in silent exports. The video
 renderer encodes the picture once per render and muxes the selected tracks.
 A silent render omits the audio stream. Web playback uses the same cue
 positions and supports independent caption and narration controls.
+
+## Editorial timeline
+
+Record the claim, its evidence and its status at named presentation beats.
+Keep action markers in source time and editorial beats in presentation time.
+Reframe immutable footage in the player. Let browser shots and diagram
+layers refer to the same canvas point so a cut can retain its visual focus.
+Keep diagram paths and nodes independently addressable.
+
+Resolve narration and phrase anchors before compiling picture and captions.
+When dialogue matching is enabled, measure active PCM windows and bake the
+peak-limited gain into the packaged WAV so web and encoded output share it.
+
+## Coordinated diagram motion
+
+Resolve connector endpoints from the transformed ports of named layers.
+Keep connectors, their nodes, and their followers in a shared camera space.
+Sample the drawn connector and the travelling badge from the same polyline
+on every frame. Give travel keyframes the same named presentation anchors
+as destination effects so their timing remains aligned when an edit moves.
+
+## Shared elements across chapters
+
+For [#1](https://github.com/fractalsynapse/demogen/issues/1), author shared
+diagrams as named overlays that keep their identity and stacking order across
+chapters. An overlay can declare named poses, and a chapter can coordinate
+pose changes across several layers in one time window. Holds and changes
+compile to ordinary layer keyframes, so existing archive, connector, camera,
+player and renderer semantics also apply to chapter transitions. Named poses
+are relative to the layer's original transform and use the default motion
+values for omitted properties. Shared motion owns the animation for that
+layer. Use layer fades and path following alongside it. Reject unknown
+targets and poses, overlaps on one layer, and windows outside a layer's
+visible lifetime.

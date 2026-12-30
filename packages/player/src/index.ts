@@ -1,5 +1,7 @@
 import { assemble, type Composition, opacity, service, sourceTime } from '@demogen/core'
 
+import { coordinationPlugin } from './coordination'
+import { editorialPlugin } from './editorial'
 import { layoutPlugin } from './layout'
 import { motionPlugin } from './motion'
 import { narrationPlayer } from './narration'
@@ -8,6 +10,8 @@ const ready = assemble([
   motionPlugin,
   narrationPlayer,
   layoutPlugin,
+  editorialPlugin,
+  coordinationPlugin,
   service('timeline', [], () => ({ sourceTime })),
   service('opacity', [], () => opacity),
 ])
@@ -334,6 +338,7 @@ class Demo extends HTMLElement {
     // At the exact end display the last visible state, including a closing title.
     const visualTime = t === c.duration ? Math.max(0, t - 0.001) : t
     const frozen = c.clips.findLast((x) => x.time <= t)?.freeze
+    const editorial = plugins.get('editorial')
     await Promise.all(
       [...this.video].map(async ([id, v]) => {
         if (!(v instanceof HTMLVideoElement)) return
@@ -344,8 +349,9 @@ class Demo extends HTMLElement {
           v.pause()
           return
         }
-        const seconds = Math.min(relative / 1000, Math.max(0, v.duration - 0.001))
-        const running = play && !(id === 'source' && frozen)
+        const shot = editorial.shotTime(c.layers[i], relative)
+        const seconds = Math.min(shot.time / 1000, Math.max(0, v.duration - 0.001))
+        const running = play && !shot.frozen && !(id === 'source' && frozen)
         if (!running) v.pause()
         if (Math.abs(v.currentTime - seconds) > (running ? 0.085 : 0.0001)) {
           const sought = until(v, 'seeked')
@@ -359,16 +365,21 @@ class Demo extends HTMLElement {
       }),
     )
     plugins.get('layout').paint(g, c, this.video, visualTime)
+    const coordination = plugins.get('coordination').frame(c.layers, visualTime)
     c.layers.forEach((l, i) => {
       const alpha = plugins.get('opacity')(l, visualTime)
       if (!alpha) return
       g.save()
+      if (l.group && c.cameras?.[l.group]) editorial.cameraAt(g, c.cameras[l.group], visualTime)
+      const position = coordination.place(l)
+      if (position) g.translate(position.x, position.y)
       if (!plugins.get('motion').apply(g, l, visualTime, alpha)) {
         g.restore()
         return
       }
-      if (l.asset)
-        g.drawImage(this.video.get(l.kind === 'video' ? String(i) : l.asset)!, l.x, l.y, l.width, l.height)
+      if (l.kind === 'video') editorial.drawVideo(g, this.video.get(String(i)), l, visualTime - l.start)
+      else if (l.kind === 'path') coordination.draw(g, l)
+      else if (l.asset) g.drawImage(this.video.get(l.asset)!, l.x, l.y, l.width, l.height)
       else {
         g.fillStyle = l.background
         g.fillRect(l.x, l.y, l.width, l.height)

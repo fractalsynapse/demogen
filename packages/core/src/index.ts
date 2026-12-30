@@ -46,8 +46,38 @@ export type Transition = {
   easing: Easing
 }
 
+export interface Crop {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+export type Reframe = Crop & { at: number; easing: Easing }
+export interface PathPoint {
+  x: number
+  y: number
+  layer?: string
+}
+export interface PathFollow {
+  path: string
+  keyframes: { at: number; progress: number; easing: Easing }[]
+}
+export interface CameraTrack {
+  start: number
+  animation: Pick<Keyframe, 'at' | 'x' | 'y' | 'scale' | 'easing'>[]
+}
+export interface StoryBeat {
+  id: string
+  time: number
+  claim: string
+  evidence: string
+  status: 'demonstrated' | 'illustrative' | 'rollout-dependent'
+}
+
 export type Layer = {
-  kind: 'text' | 'caption' | 'video' | 'image'
+  kind: 'text' | 'caption' | 'video' | 'image' | 'path'
+  id?: string
+  group?: string
   start: number
   duration: number
   text?: string
@@ -65,6 +95,9 @@ export type Layer = {
   background: string
   font?: string
   animation?: Keyframe[]
+  stroke?: { points: PathPoint[]; width: number }
+  follow?: PathFollow
+  shot?: { start: number; duration?: number; reframes?: Reframe[] }
 }
 export type Fade = Pick<Layer, 'start' | 'duration' | 'fadeIn' | 'fadeOut'>
 export interface ScreenFrame {
@@ -109,6 +142,8 @@ export interface Composition {
   layouts?: Layout[]
   narration?: AudioCue[]
   captions?: CaptionCue[]
+  beats?: StoryBeat[]
+  cameras?: Record<string, CameraTrack>
   chapters: { title: string; time: number }[]
   clips: { time: number; start: number; duration: number; freeze: boolean }[]
   events: { id: string; action: string; start: number; end: number }[]
